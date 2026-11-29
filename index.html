@@ -287,7 +287,7 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
       <div class="howc"><div class="ic">🙅</div><div><b>그냥 회원 때리면 경고</b><small>경고 3번 = 출입 금지 (게임 끝)</small></div></div>
       <div class="howc"><div class="ic">💚</div><div><b>멘탈 0 = 끝</b><small>빌런이 남아 있으면 멘탈이 깎여요. 빨리 치우기</small></div></div>
       <div class="howc"><div class="ic">👊</div><div><b>공격 연타 = 콤보</b><small>점프 중 공격 = 다이노 킥 · 필살기 차면 공격 꾹</small></div></div>
-      <div class="howc"><div class="ic">🧗</div><div><b>벽에서 잡기 = 등반</b><small>꼭대기 TOP 잡으면 점수 2배 피버</small></div></div>
+      <div class="howc"><div class="ic">🧗</div><div><b>벽에서 잡기 = 등반</b><small>같은 색 줄로 START→TOP 완등 = 점수 2배</small></div></div>
     </div>
     <div class="howkeys" id="howKeys"><span>왼쪽 원: 이동</span><span>오른쪽 끌기: 시점</span><span>공격 · 점프 · 잡기</span></div>
     <button class="btn" id="howGo" style="width:100%;max-width:340px">알겠어, 시작!</button>
@@ -548,6 +548,7 @@ function buildGym(){
     const t2=new T.Mesh(new T.PlaneGeometry(.42,.2),new T.MeshBasicMaterial({map:textTex([p.grade],128,56,{bg:'#fff',fg:'#111',font:"40px 'Black Han Sans',sans-serif",y0:44,x:34})}));
     t2.position.set(p.x+.5,.75,WALL_Z+.13);g.add(t2);
     const strip=box(.06,.2,.01,p.color);strip.position.set(p.x+.26,.75,WALL_Z+.135);g.add(strip);
+    const t0=new T.Mesh(new T.PlaneGeometry(.62,.2),new T.MeshBasicMaterial({map:textTex(['START'],160,52,{bg:'#fff',fg:'#111',font:"36px 'Black Han Sans',sans-serif",y0:40,x:18})}));t0.position.set(p.x-.55,.42,WALL_Z+.13);g.add(t0);
   }
   // lockers (right wall)
   for(let i=0;i<3;i++){const L=box(.5,2,.76,0x46607a);L.position.set(RX1-.26,1,LOCKER_Z[i]);g.add(L);const h=box(.03,.12,.04,0x22313f);h.position.set(RX1-.52,1.1,LOCKER_Z[i]+.25);g.add(h)}
@@ -985,8 +986,10 @@ function lastHit(v){if(!S||S.over||S.queue.length||S.villains.some(o=>o!==v&&o.s
 // 콤보 달성 축하
 const COMBO_CHEER={10:'센터가 들썩!',20:'클린이들 환호!',30:'직원 기립박수!',50:'전설의 참교육러!',75:'센터 역사에 남는다!',100:'이 정도면 사장님 등판'};
 // 처음 하는 사람용 설명: 게임을 멈추고 회색으로 바꾼 뒤, 동그라미 + 돼지꼬리 화살표 + 짧은 글자로 표시
-function coachDone(k){try{return (localStorage.getItem('chamgyo3d-coach')||'').includes(k)}catch(e){return false}}
-function coachMark(k){try{localStorage.setItem('chamgyo3d-coach',(localStorage.getItem('chamgyo3d-coach')||'')+k)}catch(e){}}
+let coachMem='';
+function coachSeen(){let a='',b='';try{a=localStorage.getItem('chamgyo3d-coach')||''}catch(e){}try{b=(document.cookie.match(/(?:^|; )cg3coach=([a-z]*)/)||[])[1]||''}catch(e){}return a+b+coachMem}
+function coachDone(k){return coachSeen().includes(k)}
+function coachMark(k){coachMem+=k;const v=[...new Set(coachSeen())].join('');try{localStorage.setItem('chamgyo3d-coach',v)}catch(e){}try{document.cookie='cg3coach='+v+';max-age=31536000;path=/;SameSite=Lax'}catch(e){}}
 function rectOf(id){const r=document.getElementById(id).getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(r.width,r.height)/2+10}}
 function coachShow(k,circles,notes){
   if(!S||S.over||coachDone(k)||!document.getElementById('coach').hidden)return;coachMark(k);
@@ -1352,6 +1355,7 @@ function multiKO(){if(!S||S.over)return;const m=S.mk||(S.mk={n:0,t:-9});m.n=S.t-
     sfx('big');buzz(k>=4?[50,30,50,30,90]:[40,20,60]);S.speedT=Math.max(S.speedT||0,.25+k*.1);S.shake=Math.max(S.shake,.12+k*.05);
     if(k>=3)cheer(2);if(k>=4){S.flash=Math.max(S.flash,.2);staffSay(pick(['미쳤다 미쳤어','저 회원님 누구세요??','오늘 센터 역사 쓴다']),1.6)}
     if(k>=5){S.slow=Math.min(S.slow||1,.4);S.slowT=Math.max(S.slowT||0,.35)}},220)}
+function routeStart(p){p.route=null;if(p.pos.y>.9)return;for(const pr of PROBLEMS)if(Math.abs(p.pos.x-pr.x)<.6){p.route=pr;if(pr.cd<=0)pop(headPos(p,.6),`스타트! ${pr.grade} · TOP까지`,24,pr.css,1.4);sfx('ding');return}}
 function knockOut(v,kind,dir){
   addStars(v);
   if(Math.random()<.4&&dir){flyShoe(v,dir);if(Math.random()<.5)setTimeout(()=>{if(S&&!S.over)pop(headPos(v,.2),pick(['암벽화 벗겨짐!','신발 날아감 ㅋㅋ','창갈이 각']),22,'#fff',.9)},120)}
@@ -1532,26 +1536,30 @@ function updatePlayer(dt){
     else if(p.held){if(input.actP)throwHeld(p)}
     else if((p.near=nearInteract(p))){if(input.actP&&p.hurtT<=0)interact(p.near)}
     else if((p.grabT=grabbable(p))&&input.actP&&p.hurtT<=0){grab(p,p.grabT)}
-    else if(input.actP&&onWallX(p.pos.x)&&p.pos.z<WALL_Z+1.3&&p.atkT<=0&&p.hurtT<=0){p.state='climb';p.diveUsed=false;p.pos.z=CLIMB_Z;p.pos.y=.15;p.vel.set(0,0,0);p.head=Math.PI;S.hintGrab=0}
+    else if(input.actP&&onWallX(p.pos.x)&&p.pos.z<WALL_Z+1.3&&p.atkT<=0&&p.hurtT<=0){p.state='climb';p.diveUsed=false;p.pos.z=CLIMB_Z;p.pos.y=.15;p.vel.set(0,0,0);p.head=Math.PI;S.hintGrab=0;routeStart(p)}
     p.pump=Math.min(100,p.pump+38*dt);
   }else if(p.state==='air'){
     if(!p.dive&&p.hurtT<=0){const {fw,rt}=camBasis();const dx=fw.x*mi.f+rt.x*mi.r,dz=fw.z*mi.f+rt.z*mi.r;
       p.vel.x+=(dx*5-p.vel.x)*Math.min(1,dt*6);p.vel.z+=(dz*5-p.vel.z)*Math.min(1,dt*6);if(mi.m>.1)p.head+=angDiff(p.head,Math.atan2(dx,dz))*Math.min(1,dt*10)}
     p.vel.y+=G*dt;p.peakY=Math.max(p.peakY,p.pos.y);
-    if((input.act||input.actP)&&onWallX(p.pos.x)&&p.pos.z<WALL_Z+1&&!p.dive&&p.grabCD<=0&&p.pos.y>.3&&p.hurtT<=0){p.state='climb';p.diveUsed=false;p.pos.z=CLIMB_Z;p.vel.set(0,0,0);p.head=Math.PI}
+    if((input.act||input.actP)&&onWallX(p.pos.x)&&p.pos.z<WALL_Z+1&&!p.dive&&p.grabCD<=0&&p.pos.y>.3&&p.hurtT<=0){p.state='climb';p.diveUsed=false;p.pos.z=CLIMB_Z;p.vel.set(0,0,0);p.head=Math.PI;routeStart(p)}
   }else if(p.state==='climb'){
     // on the wall: screen-relative (camera is behind you facing the wall)
     const up=mi.f,side=mi.r;const spd=p.atkT>0?.6:1.7;
     p.vel.set(side*spd,up*spd,0);p.moving=mi.m>.1;p.m.moving=p.moving;
-    p.pump-=(p.moving?7:3.5)*dt*Math.pow(.5,pk('chalk'));
+    // 루트: 스타트(바닥 근처)에서 붙어 같은 색 줄을 벗어나지 않고 TOP까지 가야 완등. 벗어나면 스타트부터 다시
+    if(p.route&&Math.abs(p.pos.x-p.route.x)>.75){p.route=null;pop(headPos(p,.5),'루트 이탈! 스타트부터 다시',24,'#ff9f43',1.4);sfx('warn')}
+    else if(!p.route&&p.pos.y<.7)routeStart(p);
+    p.pump-=(p.moving?7:3.5)*(p.route?.75:1.3)*dt*Math.pow(.5,pk('chalk'));
     if(p.pump<=0){p.state='air';p.vel.set(0,0,1.2);p.peakY=p.pos.y;p.grabCD=.6;pop(headPos(p),'펌핑 나갔다!',28,'#ff9f43')}
     else if(input.jumpP){p.state='air';p.vel.set(0,4.5,3.2);p.peakY=p.pos.y;p.grabCD=.35;p.head=0;sfx('jump')}
     else if(up<-.3&&p.pos.y<=.05){p.state='ground';p.pos.z=CLIMB_Z+.35;p.head=0}
     for(const pr of PROBLEMS){
       const hg=pr.hog;
       if(hg&&!hg.ko&&alive(hg)&&hg.state!=='held'&&hg.revealed&&Math.abs(p.pos.x-pr.x)<.55&&p.pos.y>CLIMB_TOP-.25){pr.hog=null;despairKO(hg,'눈앞 완등 참교육',800,'아니 그걸 한 번에...? 나 스무 번 떨어졌는데...')}
-      if(pr.cd<=0&&Math.abs(p.pos.x-pr.x)<.55&&p.pos.y>CLIMB_TOP-.25){
-        pr.cd=22;p.fireT=9;p.pump=100;S.mental=Math.min(100,S.mental+25);
+      if(pr.cd<=0&&Math.abs(p.pos.x-pr.x)<.55&&p.pos.y>CLIMB_TOP-.25&&p.route!==pr){if(!(p.noTopAt>S.t-3)){p.noTopAt=S.t;pop(headPos(p,.6),'스타트부터 와야 완등 인정!',24,'#ff9f43',1.6)}}
+      else if(pr.cd<=0&&Math.abs(p.pos.x-pr.x)<.55&&p.pos.y>CLIMB_TOP-.25){
+        p.route=null;pr.cd=22;p.fireT=9;p.pump=100;S.mental=Math.min(100,S.mental+25);
         banner(`완등! ${pr.grade}`,'멘탈 +25 · 9초간 점수 2배 불꽃 모드',2,'#46d18c');sfx('top');
         const tp=v3(pr.x,WALL_H-.3,WALL_Z+.3);ring(v3(pr.x,0,WALL_Z+1),2,pr.color);puff(tp,20,pr.color,3,.1);addScore(200);
       }
@@ -2308,7 +2316,7 @@ function syncScene(){
   else if(p.state==='ground'&&p.near){promptEl.textContent=(isTouch?'🟢 ':'E ')+(p.near.kind==='tripod'?'몰래 녹화 정지':p.near.kind==='chalkbag'?'초크백 주인에게 돌려주기':'자물쇠 잠그기');placeLbl(promptEl,p.pos.x,p.pos.y+2.35,p.pos.z)}
   else if(p.state==='ground'&&p.grabT){promptEl.textContent=(isTouch?'🟢 ':'E ')+(p.grabT.type==='boss'?'(너무 무거워서 못 잡음)':'멱살 잡기');placeLbl(promptEl,p.pos.x,p.pos.y+2.35,p.pos.z)}
   else if(p.state==='ground'&&S.hintGrab>0&&S.wave>=1&&onWallX(p.pos.x)&&p.pos.z<WALL_Z+1.3){promptEl.textContent=(isTouch?'🟢 ':'E ')+'벽 잡기';placeLbl(promptEl,p.pos.x,p.pos.y+2.35,p.pos.z)}
-  else if(p.state==='climb'||p.pump<99){const a=Math.round(clamp(p.pump,0,100));promptEl.textContent='펌프 '+a+'%';promptEl.style.color=a>35?'#46d18c':'#ff3b30';placeLbl(promptEl,p.pos.x,p.pos.y+2.3,p.pos.z)}
+  else if(p.state==='climb'||p.pump<99){const a=Math.round(clamp(p.pump,0,100));promptEl.textContent=(p.state==='climb'&&p.route?p.route.grade+' 등반 중 · ':'')+'펌프 '+a+'%';promptEl.style.color=a>35?'#46d18c':'#ff3b30';placeLbl(promptEl,p.pos.x,p.pos.y+2.3,p.pos.z)}
   else promptEl.style.display='none';
   if(!(p.state==='climb'||p.pump<99))promptEl.style.color='';
   // HUD
@@ -2649,12 +2657,13 @@ document.getElementById('dexClose').addEventListener('click',()=>{document.getEl
 let lastDaily=false;
 // 처음 하는 사람에겐 시작 전에 게임 방법 한 장 (한 번만). 첫 화면 '게임 방법' 버튼으로 다시 볼 수 있음
 let howNext=null;
+let howMem=false;
 function showHow(next){howNext=next||null;if(!isTouch)document.getElementById('howKeys').innerHTML='<span>WASD 이동</span><span>J·클릭 공격</span><span>Space 점프</span><span>E 잡기</span>';
   document.getElementById('howGo').textContent=next?'알겠어, 시작!':'닫기';document.getElementById('howUI').hidden=false;document.getElementById('title').style.visibility='hidden'}
-document.getElementById('howGo').addEventListener('click',()=>{document.getElementById('howUI').hidden=true;document.getElementById('title').style.visibility='';try{localStorage.setItem('chamgyo3d-how','1')}catch(e){}const f=howNext;howNext=null;if(f)f()});
+document.getElementById('howGo').addEventListener('click',()=>{document.getElementById('howUI').hidden=true;document.getElementById('title').style.visibility='';howMem=true;try{localStorage.setItem('chamgyo3d-how','1')}catch(e){}try{document.cookie='cg3how=1;max-age=31536000;path=/;SameSite=Lax'}catch(e){}const f=howNext;howNext=null;if(f)f()});
 document.getElementById('howBtn').addEventListener('click',()=>showHow(null));
 function begin(mode,daily){
-  {let seen=false;try{seen=!!localStorage.getItem('chamgyo3d-how')}catch(e){}if(!seen&&!S){showHow(()=>begin(mode,daily));return}}
+  {let seen=howMem;try{seen=seen||!!localStorage.getItem('chamgyo3d-how')}catch(e){}try{seen=seen||/(?:^|; )cg3how=1/.test(document.cookie)}catch(e){}if(!seen&&!S){showHow(()=>begin(mode,daily));return}}
   if(daily!==undefined)lastDaily=daily;
   initAudio();if(AC&&AC.state==='suspended')AC.resume();stat('p');
   if(mode)viewMode=mode;document.getElementById('viewBtn').textContent='시점: '+(viewMode==='3rd'?'3인칭':'쿼터뷰');
