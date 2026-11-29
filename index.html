@@ -2353,11 +2353,11 @@ function updateCamera(dt){
     const want=v3(tgt.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,tgt.y+h+Math.sin(camPitch)*dist,tgt.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);
     const sh=p.state==='climb'?0:(tall>1?.42:.85),rx=Math.cos(camYaw)*sh,rz=-Math.sin(camYaw)*sh;
     want.x+=rx;want.z+=rz;
-    want.x=clamp(want.x,RX0+.4,RX1-.4);want.z=clamp(want.z,WALL_Z+.6,RZ1-.3);want.y=clamp(want.y,.4,6.6);
+    want.x=clamp(want.x,RX0+.4,RX1-.4);want.z=clamp(want.z,WALL_Z+.6,RZ1-.3);want.y=clamp(want.y,.4,p.state==='climb'?5.2:6.6);
     camPos.lerp(want,Math.min(1,dt*8));camLook.lerp(look2||v3(tgt.x+rx*.8,tgt.y+1.4,tgt.z+rz*.8),Math.min(1,dt*(look2?5:10)));
   }
   camera.updateProjectionMatrix();
-  if(gymGroup)for(const o of gymGroup.userData.top)o.visible=viewMode!=='iso';
+  {const hideTop=viewMode==='iso'||(p.state==='climb'&&camPos.y>3.6&&!S.death);if(gymGroup)for(const o of gymGroup.userData.top)o.visible=!hideTop}   // 벽에 매달리면 천장·조명이 캐릭터를 가리지 않게
   camera.position.copy(camPos);
   if(S.shake){camera.position.x+=rand(-S.shake,S.shake);camera.position.y+=rand(-S.shake,S.shake)}
   camera.lookAt(camLook);
