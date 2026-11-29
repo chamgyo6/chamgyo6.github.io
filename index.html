@@ -351,8 +351,12 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const angDiff=(a,b)=>{let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d};
 const xzDist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const isTouch=('ontouchstart' in window)||matchMedia('(pointer: coarse)').matches;
-function loadBest(){try{return +localStorage.getItem('chamgyo3d-best')||0}catch(e){return 0}}
-function saveBest(v){try{localStorage.setItem('chamgyo3d-best',String(v))}catch(e){}}
+// 저장소가 막히거나 지워지는 브라우저(카톡 등)용: localStorage → 쿠키 → 메모리 순으로 기억 (토큰 같은 비밀값은 넣지 않음)
+const LS=(()=>{const mem={},ck=k=>'cg3_'+k.replace('chamgyo3d-','');return {
+  get(k){try{const v=localStorage.getItem(k);if(v!==null)return v}catch(e){}try{const m=document.cookie.match(new RegExp('(?:^|; )'+ck(k)+'=([^;]*)'));if(m)return decodeURIComponent(m[1])}catch(e){}return k in mem?mem[k]:null},
+  set(k,v){v=String(v);mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}try{if(v.length<1500)document.cookie=ck(k)+'='+encodeURIComponent(v)+';max-age=31536000;path=/;SameSite=Lax'}catch(e){}}}})();
+function loadBest(){try{return +LS.get('chamgyo3d-best')||0}catch(e){return 0}}
+function saveBest(v){try{LS.set('chamgyo3d-best',String(v))}catch(e){}}
 
 // ================= audio =================
 let AC=null,master=null,muted=false,noiseBuf=null;
@@ -2385,7 +2389,7 @@ document.getElementById('viewBtn').addEventListener('click',e=>{toggleView();e.c
 // boards: 'all' (all-time best) and 'daily' (today's challenge, KST date)
 const LB={backend:null,db:null,uid:null,state:'loading',writeOff:false,view:'all',all:{top:[],mine:null},daily:{top:[],mine:null}};
 const brd=b=>b==='daily'?LB.daily:LB.all;
-function nickVal(){let n='';try{n=localStorage.getItem('chamgyo3d-nick')||''}catch(e){}return n}
+function nickVal(){let n='';try{n=LS.get('chamgyo3d-nick')||''}catch(e){}return n}
 function cleanNick(n){return String(n||'').replace(/[\u0000-\u001f\u007f\/]/g,'').trim().slice(0,12)}
 function showNick(){const v=nickVal();['nick1','nick2'].forEach(id=>{document.getElementById(id).value=v?('🔒 '+v):''})}
 showNick();
@@ -2419,7 +2423,7 @@ document.getElementById('nameOk').addEventListener('click',async()=>{
   btn.disabled=true;msg.style.color='var(--mute)';msg.textContent='이름 확인 중...';
   const taken=await nameTaken(n)||(await claimName(n))==='taken';btn.disabled=false;msg.style.color='var(--hit)';
   if(taken){msg.textContent='이미 랭킹에 있는 이름이에요. 다른 이름으로 해주세요';return}
-  try{localStorage.setItem('chamgyo3d-nick',n)}catch(e){}showNick();
+  try{LS.set('chamgyo3d-nick',n)}catch(e){}showNick();
   document.getElementById('nameUI').hidden=true;document.getElementById('title').style.visibility='';const f=pendingStart;pendingStart=null;if(f)f();
 });
 document.getElementById('nameIn').addEventListener('keydown',e=>{if(e.code==='Enter'){e.preventDefault();document.getElementById('nameOk').click()}});
@@ -2527,7 +2531,7 @@ async function initLB(){
   if(FB_ON){
     LB.backend='firebase';
     try{const a=await fbAuth();LB.uid=a.uid;[LB.all.mine,LB.daily.mine]=await Promise.all([fbMine('all',a.uid),fbMine('daily',a.uid)]);
-      const sv=LB.all.mine&&LB.all.mine.name;if(sv&&/\(개발자\)$/.test(sv)&&nickVal()!==sv){try{localStorage.setItem('chamgyo3d-nick',sv)}catch(e){}showNick()}}catch(e){LB.writeOff=true}
+      const sv=LB.all.mine&&LB.all.mine.name;if(sv&&/\(개발자\)$/.test(sv)&&nickVal()!==sv){try{LS.set('chamgyo3d-nick',sv)}catch(e){}showNick()}}catch(e){LB.writeOff=true}
     await fbRefresh();
     setInterval(()=>{if(!document.hidden&&(!running||(S&&S.over)||!document.getElementById('title').hidden))fbRefresh()},20000);
     return;
@@ -2624,9 +2628,9 @@ function vsHud(){const el=document.getElementById('vsTxt');if(!VS||!S){el.hidden
   else{el.className='';el.textContent=`🔥 ${VS.name} ${VS.score.toLocaleString()}까지 ${(VS.score-S.score).toLocaleString()}`}}
 // ---- 빌런 도감: 참교육한 빌런 종류를 이 기기에 모음 ----
 const DEX_KEYS=['sitter','dumper','chalker','crowder','filmer','locker','sprayer','spoiler','matwalker','chatter','photogroup','thief','screamer','hogger','chalkhand','barefoot','cutter','earphone','toiletshoe','boss','stinkboss','closeboss'];
-function dexGet(){try{return JSON.parse(localStorage.getItem('chamgyo3d-dex')||'{}')||{}}catch(e){return {}}}
+function dexGet(){try{return JSON.parse(LS.get('chamgyo3d-dex')||'{}')||{}}catch(e){return {}}}
 function dexName(k){return k==='stinkboss'?'발냄새 대마왕':k==='closeboss'?'마감 대마왕':VT[k].name}
-function dexAdd(k){if(!DEX_KEYS.includes(k))return;const d=dexGet(),first=!d[k];d[k]=(d[k]||0)+1;try{localStorage.setItem('chamgyo3d-dex',JSON.stringify(d))}catch(e){}
+function dexAdd(k){if(!DEX_KEYS.includes(k))return;const d=dexGet(),first=!d[k];d[k]=(d[k]||0)+1;try{LS.set('chamgyo3d-dex',JSON.stringify(d))}catch(e){}
   if(first&&S&&S.p)setTimeout(()=>{if(S&&!S.over)pop(headPos(S.p,1.6),`📖 도감 등록! ${dexName(k)}`,26,'#c084fc',1.6)},500);refreshDex()}
 function refreshDex(){const d=dexGet(),n=DEX_KEYS.filter(k=>d[k]).length;document.getElementById('dexBtn').textContent=`📖 빌런 도감 ${n} / ${DEX_KEYS.length}`}
 function openDex(){const d=dexGet(),g=document.getElementById('dexGrid');g.textContent='';
