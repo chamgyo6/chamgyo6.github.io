@@ -62,7 +62,8 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--chalk);overflow
 .tip:active{transform:scale(.96)}
 .tipmini{padding:10px}.tipmini .tip{padding:6px 4px;flex-direction:row;justify-content:center;gap:6px}.tipmini .tip span{font-size:clamp(14px,4.4vw,18px)}.tipmini .tip b{font-size:clamp(13px,3.9vw,16px);white-space:nowrap}.tipmini .tip{gap:4px}
 .tipsub{font-size:11px;color:var(--mute)}
-#nameUI{background:rgba(14,11,8,.97)}
+#nameUI{background:rgba(14,11,8,.97);z-index:60}
+#nameSkip{background:none;border:0;color:var(--mute);font:700 14px var(--body);text-decoration:underline;padding:8px;cursor:pointer}
 .gymbtn{display:block;text-align:center;text-decoration:none;font:700 14px/1.2 var(--body);color:var(--hazard);border:1.5px dashed rgba(255,210,63,.6);border-radius:8px;padding:10px 12px}
 .igbtn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font:400 18px/1 var(--display);color:#fff;padding:12px 16px;border-radius:8px;background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);box-shadow:0 4px 0 #5b1f7a}
 .linkbtn{background:none;border:0;color:var(--mute);font:700 13px/1 var(--body);text-decoration:underline;cursor:pointer;padding:8px;align-self:center}
@@ -305,12 +306,13 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
 
 <div class="overlay" id="nameUI" hidden>
   <div class="card" style="text-align:center;align-items:center">
-    <div class="eyebrow">랭킹 이름 정하기</div>
-    <h1 style="font-size:clamp(32px,8vw,48px)">랭킹에 올라갈<br><em>이름</em>은?</h1>
+    <div class="eyebrow" id="nameEye">랭킹 이름 정하기</div>
+    <h1 style="font-size:clamp(32px,8vw,48px)" id="nameH">랭킹에 올라갈<br><em>이름</em>은?</h1>
     <p class="lead">한 번 정하면 <b style="color:var(--hazard)">바꿀 수 없어요</b>. 이미 랭킹에 있는 이름은 쓸 수 없어요. (2~12자)</p>
     <input id="nameIn" maxlength="12" placeholder="예: 매트지킴이" autocomplete="off" style="width:100%;max-width:320px;box-sizing:border-box;background:#2d2721;border:2px solid #4a4038;border-radius:8px;color:var(--chalk);font:700 20px/1 var(--body);padding:14px;text-align:center;user-select:text;-webkit-user-select:text">
     <p class="lead" id="nameMsg" style="min-height:1.6em;color:var(--hit)"></p>
     <button class="btn" id="nameOk">이 이름으로 시작</button>
+    <button id="nameSkip" hidden>다음에 할게요</button>
   </div>
 </div>
 
@@ -2229,8 +2231,9 @@ function gameOver(reason,sub){document.getElementById('feverEdge').classList.rem
     document.getElementById('over').hidden=false;document.getElementById('touch').hidden=true;
     S.frozen=true;dtx.classList.remove('on');setTimeout(()=>{if(S&&S.frozen&&!document.getElementById('over').hidden)bgmStart('title')},1500);setTimeout(()=>{dtx.hidden=true},500);
     showHighlight();
-    const run=S;submitScore().then(async r=>{const el=document.getElementById('overSub');if(r==='new')el.textContent+=' · 🏆 랭킹 기록 갱신!';
-      const rk=await rankOf(run.score,run.daily?'daily':'all');if(rk&&S===run){run.rank=rk;el.textContent+=` · ${run.daily?'오늘':'전체'} ${rk}위`}});renderLB();
+    const run=S,post=()=>submitScore().then(async r=>{const el=document.getElementById('overSub');if(r==='new')el.textContent+=' · 🏆 랭킹 기록 갱신!';
+      const rk=await rankOf(run.score,run.daily?'daily':'all');if(rk&&S===run){run.rank=rk;el.textContent+=` · ${run.daily?'오늘':'전체'} ${rk}위`}});
+    if(cleanNick(nickVal()).length<2&&S.score>0)setTimeout(()=>{if(S===run)askNameAfter(run,post)},900);else post();renderLB();
   },2800);
 }
 
@@ -2413,7 +2416,13 @@ async function claimName(n){
   }catch(e){return 'unknown'}
 }
 let pendingStart=null;
-function needName(fn){if(cleanNick(nickVal()).length>=2){fn();return}pendingStart=fn;
+// 처음 온 사람은 이름 없이 바로 플레이 → 첫 판이 끝난 결과 화면에서 이름을 물어봄
+function askNameAfter(run,post){pendingStart=()=>{if(S===run)post()};const pts=run.score.toLocaleString();
+  document.getElementById('nameEye').textContent='랭킹 등록';document.getElementById('nameH').innerHTML='';const h=document.getElementById('nameH');h.append(pts+'점!',document.createElement('br'));const em=document.createElement('em');em.textContent='랭킹';h.append(em,'에 올릴 이름은?');h.style.fontSize='clamp(26px,7vw,44px)';
+  document.getElementById('nameOk').textContent='이 이름으로 랭킹 등록';document.getElementById('nameSkip').hidden=false;
+  document.getElementById('nameUI').hidden=false;document.getElementById('nameMsg').textContent='';setTimeout(()=>document.getElementById('nameIn').focus(),50)}
+document.getElementById('nameSkip').addEventListener('click',()=>{pendingStart=null;document.getElementById('nameUI').hidden=true;document.getElementById('title').style.visibility=''});
+function needName(fn){if(cleanNick(nickVal()).length>=2){fn();return}pendingStart=fn;document.getElementById('nameSkip').hidden=true;document.getElementById('nameOk').textContent='이 이름으로 시작';document.getElementById('nameH').style.fontSize='';
   const ui=document.getElementById('nameUI');ui.hidden=false;document.getElementById('title').style.visibility='hidden';document.getElementById('nameMsg').textContent='';setTimeout(()=>document.getElementById('nameIn').focus(),50)}
 document.getElementById('nameOk').addEventListener('click',async()=>{
   const btn=document.getElementById('nameOk'),msg=document.getElementById('nameMsg'),n=cleanNick(document.getElementById('nameIn').value);
@@ -2659,7 +2668,7 @@ document.getElementById('endRunBtn').addEventListener('click',()=>{if(!S)return;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP'){if(S&&S.userPause)resumeGame();else pauseGame()}});
 document.getElementById('continueBtn').addEventListener('click',()=>{const d=loadSave();if(!d)return;
-  needName(()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4});
+  (f=>f())(()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4});
     banner('💾 이어하기',`WAVE ${d.wave}부터 다시 참교육`,2,'#46d18c')})});
 refreshContinue();refreshDex();
 
@@ -2687,11 +2696,11 @@ function begin(mode,daily){
   document.getElementById('hud').hidden=false;document.getElementById('topbtns').hidden=false;
   if(isTouch)document.getElementById('touch').hidden=false;
 }
-document.getElementById('start3').addEventListener('click',()=>needName(()=>begin('3rd',false)));
-document.getElementById('startDaily').addEventListener('click',()=>needName(()=>begin('3rd',true)));
-document.getElementById('startIso').addEventListener('click',()=>needName(()=>begin('iso',false)));
+document.getElementById('start3').addEventListener('click',()=>begin('3rd',false));
+document.getElementById('startDaily').addEventListener('click',()=>begin('3rd',true));
+document.getElementById('startIso').addEventListener('click',()=>begin('iso',false));
 document.getElementById('retryBtn').addEventListener('click',()=>begin());
-addEventListener('keydown',e=>{if(e.code==='Enter'){if(!document.getElementById('nameUI').hidden)return;if(!document.getElementById('title').hidden)needName(()=>begin('3rd',false));else if(!document.getElementById('over').hidden)begin()}});
+addEventListener('keydown',e=>{if(e.code==='Enter'){if(!document.getElementById('nameUI').hidden)return;if(!document.getElementById('title').hidden)begin('3rd',false);else if(!document.getElementById('over').hidden)begin()}});
 // title backdrop: gym with a couple of climbers
 gymGroup=buildGym();scene.add(gymGroup);
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{scene.remove(gymGroup);gymGroup=buildGym();scene.add(gymGroup)});
