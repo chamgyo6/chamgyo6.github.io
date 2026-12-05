@@ -66,6 +66,11 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--chalk);overflow
 #nameSkip{background:none;border:0;color:var(--mute);font:700 14px var(--body);text-decoration:underline;padding:8px;cursor:pointer}
 .gymbtn{display:block;text-align:center;text-decoration:none;font:700 14px/1.2 var(--body);color:var(--hazard);border:1.5px dashed rgba(255,210,63,.6);border-radius:8px;padding:10px 12px}
 .igbtn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font:400 18px/1 var(--display);color:#fff;padding:12px 16px;border-radius:8px;background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);box-shadow:0 4px 0 #5b1f7a}
+.linkrow{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px;align-self:stretch}
+#start3{font-size:clamp(26px,7.4vw,32px);padding-block:20px;animation:startpulse 1.6s ease-in-out infinite}
+@keyframes startpulse{0%,100%{box-shadow:0 5px 0 #a8860f,0 0 0 0 rgba(255,210,63,.0)}50%{box-shadow:0 5px 0 #a8860f,0 0 22px 4px rgba(255,210,63,.55)}}
+#startDaily{font-size:17px;padding-block:10px;opacity:.92}
+#startDaily small{font-size:11px}
 .linkbtn{background:none;border:0;color:var(--mute);font:700 13px/1 var(--body);text-decoration:underline;cursor:pointer;padding:8px;align-self:center}
 .prompt{font:400 19px/1 var(--display);color:var(--ok);-webkit-text-stroke:5px #120d08;paint-order:stroke fill}
 #hud{position:fixed;left:0;right:0;top:0;z-index:5;pointer-events:none;
@@ -210,6 +215,8 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
 .lbtabs button.on{background:var(--hazard);color:#1a1300}
 .lb{background:var(--panel);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;text-align:left;width:100%;box-sizing:border-box}
 .lb h2{margin:0;font:400 20px/1 var(--display);color:var(--hazard)}
+.champs h3{margin:6px 0 4px;font:400 16px/1 var(--display);color:var(--chalk)}.champs ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.lb .champs li{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:baseline;font:700 13px/1.3 var(--body);padding:3px 0}.lb .champs li small{color:var(--mute);font-size:12px;margin:0}.lb .champs li b{font:700 14px/1.3 var(--body);color:var(--chalk)!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .champs li em{font-style:normal;color:var(--hazard)}.lb .champs li:first-child b::before{content:'👑 '}
 .lb ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-variant-numeric:tabular-nums}
 .lb li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;font-size:14px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .lb li b{font:400 16px/1 var(--display);color:var(--mute)}
@@ -222,7 +229,7 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
 .nick{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
 .nick input{flex:1;min-width:0;background:#2d2721;border:1px solid #4a4038;border-radius:6px;color:var(--chalk);font:700 15px/1 var(--body);padding:9px 10px;user-select:text;-webkit-user-select:text}
 .nick input:focus-visible{outline:2px solid var(--hazard);outline-offset:1px}
-@media (prefers-reduced-motion:reduce){.btn{transition:none}#banner.show{animation:none}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}#banner.show{animation:none}#start3{animation:none}}
 </style>
 </head>
 <body>
@@ -259,12 +266,10 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
     <div class="topone" id="topOne" hidden></div>
     <div class="topone vsbox" id="vsBox" hidden></div>
     <button class="btn" id="continueBtn" hidden>💾 이어하기<small id="contInfo"></small></button>
-    <button class="btn" id="start3">참교육 시작<small>3인칭 · 등 뒤 카메라</small></button>
+    <button class="btn" id="start3">▶ 참교육 시작<small>바로 시작 · 이름은 나중에</small></button>
     <button class="btn alt" id="startDaily">⚡ 오늘의 챌린지<small id="dailyMod">오늘의 규칙</small></button>
-    <button class="linkbtn" id="howBtn" type="button">❓ 게임 방법</button>
-    <button class="linkbtn" id="dexBtn" type="button">📖 빌런 도감</button>
-    <button class="linkbtn" id="startIso">쿼터뷰(2.5D)로 하기</button>
-    <section class="lb" hidden><h2>🏆 명예의 전당</h2><div class="lbtabs"><button type="button" data-v="all">전체</button><button type="button" data-v="daily">오늘</button></div><ol></ol><div class="lbnote">랭킹 불러오는 중...</div></section>
+    <div class="linkrow"><button class="linkbtn" id="howBtn" type="button">❓ 게임 방법</button><button class="linkbtn" id="dexBtn" type="button">📖 빌런 도감</button><button class="linkbtn" id="startIso">쿼터뷰로 하기</button></div>
+    <section class="lb" hidden><h2>🏆 명예의 전당</h2><div class="lbtabs"><button type="button" data-v="all">전체</button><button type="button" data-v="week">이번 주</button><button type="button" data-v="daily">오늘</button></div><ol></ol><div class="lbnote">랭킹 불러오는 중...</div><div class="champs" hidden><h3>👑 역대 주간 1위</h3><ul></ul></div></section>
   </div>
 </div>
 
@@ -326,7 +331,7 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
     <div class="actrow"><button class="btn" id="retryBtn">다시 참교육</button><button class="btn alt" id="shareBtn">결과 공유</button></div>
     <textarea id="shareText" readonly hidden style="width:100%;min-height:70px;background:#2d2721;color:var(--chalk);border:0;border-radius:6px;padding:8px;font:500 13px/1.5 var(--body);user-select:text;-webkit-user-select:text"></textarea>
     <figure class="hlfig" id="hl" hidden><img id="hlImg" alt="이번 판 하이라이트 장면"><figcaption>📸 이번 판 하이라이트 · 길게 눌러 저장하거나 아래 버튼</figcaption><button class="btn alt" id="hlSave" style="font-size:16px;padding:10px 14px">하이라이트 사진 저장</button></figure>
-    <section class="lb" hidden><h2>🏆 명예의 전당</h2><div class="lbtabs"><button type="button" data-v="all">전체</button><button type="button" data-v="daily">오늘</button></div><ol></ol><div class="lbnote"></div></section>
+    <section class="lb" hidden><h2>🏆 명예의 전당</h2><div class="lbtabs"><button type="button" data-v="all">전체</button><button type="button" data-v="week">이번 주</button><button type="button" data-v="daily">오늘</button></div><ol></ol><div class="lbnote"></div><div class="champs" hidden><h3>👑 역대 주간 1위</h3><ul></ul></div></section>
     <a class="credit" href="https://www.instagram.com/hyeok_73/" target="_blank" rel="noopener">🧗 개발자 <b>@hyeok_73</b></a>
     <a class="credit" href="https://www.instagram.com/ttitti_climbcrew/" target="_blank" rel="noopener">🤝 함께하는 크루 <b>@ttitti_climbcrew</b></a>
     <label class="nick" for="nick2" hidden>랭킹 이름 <input id="nick2" maxlength="12" autocomplete="off" readonly></label>
@@ -1139,6 +1144,9 @@ function updateWalkers(dt){
 // ================= daily challenge =================
 function kstDay(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,'')}
 const DAY=kstDay();
+// 이번 주(한국 시간 월요일 시작) 키: 월요일 날짜 yyyymmdd
+const WEEK=(()=>{const d=new Date(Date.now()+9*3600e3);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10).replace(/-/g,'')})();
+const weekLabel=w=>`${+w.slice(4,6)}/${+w.slice(6)}주`;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const rngFor=k=>mulberry32((+DAY)*1000+k);
 const DAILY_MODS=[
@@ -2390,8 +2398,8 @@ document.getElementById('viewBtn').addEventListener('click',e=>{toggleView();e.c
 // ================= leaderboard =================
 // backends: 'claude' (artifact db on claude.ai), 'firebase' (config.js, anyone can submit), 'local' (this device only)
 // boards: 'all' (all-time best) and 'daily' (today's challenge, KST date)
-const LB={backend:null,db:null,uid:null,state:'loading',writeOff:false,view:'all',all:{top:[],mine:null},daily:{top:[],mine:null}};
-const brd=b=>b==='daily'?LB.daily:LB.all;
+const LB={backend:null,db:null,uid:null,state:'loading',writeOff:false,view:'all',all:{top:[],mine:null},daily:{top:[],mine:null},week:{top:[],mine:null},champs:[]};
+const brd=b=>b==='daily'?LB.daily:b==='week'?LB.week:LB.all;
 function nickVal(){let n='';try{n=LS.get('chamgyo3d-nick')||''}catch(e){}return n}
 function cleanNick(n){return String(n||'').replace(/[\u0000-\u001f\u007f\/]/g,'').trim().slice(0,12)}
 function showNick(){const v=nickVal();['nick1','nick2'].forEach(id=>{document.getElementById(id).value=v?('🔒 '+v):''})}
@@ -2443,7 +2451,8 @@ function renderLB(){
   const B=brd(LB.view);
   for(const sec of document.querySelectorAll('.lb')){
     sec.hidden=LB.state==='off';const ol=sec.querySelector('ol'),note=sec.querySelector('.lbnote'),h=sec.querySelector('h2');ol.textContent='';
-    h.textContent=(LB.backend==='local'?'🏆 이 기기 기록':'🏆 명예의 전당')+(LB.view==='daily'?` · ${DAY_LABEL}`:'');
+    h.textContent=(LB.backend==='local'?'🏆 이 기기 기록':'🏆 명예의 전당')+(LB.view==='daily'?` · ${DAY_LABEL}`:LB.view==='week'?` · ${weekLabel(WEEK)}`:'');
+    {const cb=sec.querySelector('.champs'),ul=cb.querySelector('ul');ul.textContent='';cb.hidden=!LB.champs.length;for(const c of LB.champs){const li=document.createElement('li');const w=document.createElement('small');w.textContent=weekLabel(c.week);const nm=document.createElement('b');nm.textContent=cleanNick(c.name)||'익명 클라이머';const sc=document.createElement('em');sc.textContent=(Number(c.best)||0).toLocaleString();li.append(w,nm,sc);ul.appendChild(li)}}
     sec.querySelectorAll('.lbtabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===LB.view));
     B.top.forEach((r,i)=>{const li=document.createElement('li');if(r.id===LB.uid)li.className='me';
       const b=document.createElement('b');b.textContent=i+1;const sp=document.createElement('span');sp.textContent=cleanNick(r.name)||'익명 클라이머';
@@ -2454,7 +2463,7 @@ function renderLB(){
     if(LB.state==='loading')t='랭킹 불러오는 중...';
     else if(LB.state==='slow')t='랭킹 서버에 아직 연결이 안 돼요. 잠시 후 다시 보여요.';
     else if(LB.state==='error')t='랭킹을 불러오지 못했어요. 기록은 이 기기에 남아요.';
-    else if(!B.top.length)t=LB.view==='daily'?'오늘 챌린지 기록이 아직 없어요. 첫 번째로 도전해보세요!':'아직 기록이 없어요. 첫 번째 참교육러가 되어보세요!';
+    else if(!B.top.length)t=LB.view==='daily'?'오늘 챌린지 기록이 아직 없어요. 첫 번째로 도전해보세요!':LB.view==='week'?'이번 주 1위가 아직 없어요. 한 판이면 1위!':'아직 기록이 없어요. 첫 번째 참교육러가 되어보세요!';
     if(LB.state==='ok'){
       if(LB.backend==='local')t+=(t?' ':'')+'온라인 랭킹이 아직 꺼져 있어서 이 기기 기록만 보여요.';
       else if(!LB.uid)t+=(t?' ':'')+'로그인하면 내 기록을 올릴 수 있어요.';
@@ -2503,9 +2512,11 @@ function stat(f){if(!FB_ON||location.hostname!=='chamgyo6.github.io')return Prom
   return fetch(`${FS}:commit?${KEY()}`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+a.token},body:JSON.stringify({writes:[{transform:{document:`${base}/stats/${DAY}`,fieldTransforms:[{fieldPath:f,increment:{integerValue:'1'}}]}}]})})}).then(r=>!!(r&&r.ok)).catch(()=>false)}
 setTimeout(()=>{stat('v');try{if(localStorage.getItem('chamgyo3d-uday')!==DAY)setTimeout(()=>stat('u').then(ok=>{if(ok)try{localStorage.setItem('chamgyo3d-uday',DAY)}catch(e){}}),1500)}catch(e){}},1200);
 const fromF=f=>{const o={};for(const k in f||{}){const v=f[k];o[k]=v.integerValue!=null?+v.integerValue:v.doubleValue!=null?+v.doubleValue:(v.stringValue||'')}return o};
-const fbPath=(b,uid)=>b==='daily'?`daily/${DAY}_${uid}`:`scores/${uid}`;
+const fbPath=(b,uid)=>b==='daily'?`daily/${DAY}_${uid}`:b==='week'?`weekly/${WEEK}_${uid}`:`scores/${uid}`;
 async function fbQuery(q){const r=await fetch(`${FS}:runQuery?${KEY()}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:q})});if(!r.ok)throw new Error('query '+r.status);return (await r.json()).filter(x=>x.document)}
 async function fbTop(b){
+  if(b==='week'){const d=await fbQuery({from:[{collectionId:'weekly'}],where:{fieldFilter:{field:{fieldPath:'week'},op:'EQUAL',value:{stringValue:WEEK}}},limit:300});
+    return sortTop(d.map(x=>{const id=x.document.name.split('/').pop();return Object.assign({id:id.slice(id.indexOf('_')+1)},fromF(x.document.fields))}))}
   if(b==='daily'){const d=await fbQuery({from:[{collectionId:'daily'}],where:{fieldFilter:{field:{fieldPath:'day'},op:'EQUAL',value:{stringValue:DAY}}},limit:300});
     return sortTop(d.map(x=>{const id=x.document.name.split('/').pop();return Object.assign({id:id.slice(id.indexOf('_')+1)},fromF(x.document.fields))}))}
   const d=await fbQuery({from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'best'},direction:'DESCENDING'}],limit:10});
@@ -2518,7 +2529,12 @@ async function fbWrite(b,a,data){
     body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,toF(v)]))})});
   if(!r.ok)throw new Error('write '+r.status);
 }
-async function fbRefresh(){try{const [a,d]=await Promise.all([fbTop('all'),fbTop('daily')]);LB.all.top=a;LB.daily.top=d;LB.state='ok'}catch(e){if(LB.state!=='ok')LB.state='error'}renderLB()}
+async function fbRefresh(){try{const [a,d]=await Promise.all([fbTop('all'),fbTop('daily')]);LB.all.top=a;LB.daily.top=d;LB.state='ok'}catch(e){if(LB.state!=='ok')LB.state='error'}
+  try{LB.week.top=await fbTop('week')}catch(e){}try{LB.champs=await fbChamps()}catch(e){}renderLB()}
+// 지난 주들의 1위 (주마다 최고 점수 1명)
+async function fbChamps(){const d=await fbQuery({from:[{collectionId:'weekly'}],where:{fieldFilter:{field:{fieldPath:'week'},op:'LESS_THAN',value:{stringValue:WEEK}}},orderBy:[{field:{fieldPath:'week'},direction:'DESCENDING'}],limit:800});
+  const by={};for(const x of d){const r=fromF(x.document.fields);if(!r.week)continue;if(!by[r.week]||Number(r.best)>Number(by[r.week].best))by[r.week]=r}
+  return Object.keys(by).sort().reverse().slice(0,12).map(w=>by[w])}
 async function initLB(){
   const C=window.claude;
   if(C&&C.use){
@@ -2539,7 +2555,7 @@ async function initLB(){
   }
   if(FB_ON){
     LB.backend='firebase';
-    try{const a=await fbAuth();LB.uid=a.uid;[LB.all.mine,LB.daily.mine]=await Promise.all([fbMine('all',a.uid),fbMine('daily',a.uid)]);
+    try{const a=await fbAuth();LB.uid=a.uid;[LB.all.mine,LB.daily.mine,LB.week.mine]=await Promise.all([fbMine('all',a.uid),fbMine('daily',a.uid),fbMine('week',a.uid).catch(()=>null)]);
       const sv=LB.all.mine&&LB.all.mine.name;if(sv&&/\(개발자\)$/.test(sv)&&nickVal()!==sv){try{LS.set('chamgyo3d-nick',sv)}catch(e){}showNick()}}catch(e){LB.writeOff=true}
     await fbRefresh();
     setInterval(()=>{if(!document.hidden&&(!running||(S&&S.over)||!document.getElementById('title').hidden))fbRefresh()},20000);
@@ -2557,6 +2573,7 @@ async function submitScore(){
   if(LB.backend==='local'){const prev=B.top[0]?Number(B.top[0].best):0;B.top=localAdd(b,row).map(r=>Object.assign({},r,{id:r.at===row.at?'local-me':'x'}));renderLB();return S.score>prev?'new':null}
   if(LB.backend==='firebase'){
     try{const a=await fbAuth();LB.uid=a.uid;await claimName(name);const better=!B.mine||S.score>(Number(B.mine.best)||0);
+      if(b==='all'){const W=LB.week;if(!W.mine||S.score>(Number(W.mine.best)||0)){const wr=Object.assign({},row,{week:WEEK});try{await fbWrite('week',a,wr);W.mine=wr}catch(e){}}}
       if(better){await fbWrite(b,a,row);B.mine=row;LB.writeOff=false;await fbRefresh();return 'new'}
       if(B.mine.name!==name){await fbWrite(b,a,{name});B.mine.name=name;await fbRefresh()}
     }catch(e){LB.writeOff=true;renderLB()}
@@ -2708,7 +2725,7 @@ requestAnimationFrame(frame);
 // 타이틀 화면: 처음 누르는 순간 잔잔한 음악 (브라우저는 터치 전 소리를 막음)
 function titleMusic(){if(BGM.iv||document.getElementById('title').hidden)return;initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();bgmStart('title')}
 addEventListener('pointerdown',titleMusic,true);addEventListener('keydown',titleMusic,true);
-window.__game={get S(){return S},get parts(){return parts},get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
+window.__game={get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
 })();
 </script>
 </body>

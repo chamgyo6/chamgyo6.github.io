@@ -48,6 +48,17 @@ service cloud.firestore {
         && (resource == null || request.resource.data.best >= resource.data.best);
       allow delete: if false;
     }
+    // 주간 랭킹: 문서 id = 그 주 월요일(KST, yyyymmdd) + '_' + uid. 지난 주 문서가 '역대 주간 1위' 기록으로 남음
+    match /weekly/{docId} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.week is string && request.resource.data.week.matches('20[0-9]{6}')
+        && docId == request.resource.data.week + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'best', 'wave', 'kos', 'combo', 'at', 'title', 'week'])
+        && validRow(request.resource.data)
+        && (resource == null || request.resource.data.best >= resource.data.best);
+      allow delete: if false;
+    }
       // 접속 통계(개인정보 없음): stats/{날짜} = v(방문) u(오늘 첫 방문 기기) p(판 수). 한 번에 딱 1씩만 올릴 수 있음
     function prevN(f) { return resource == null || !(f in resource.data) ? 0 : resource.data[f]; }
     function nextN(f) { return f in request.resource.data ? request.resource.data[f] : 0; }
