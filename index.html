@@ -1242,17 +1242,17 @@ function loveCouple(v,sp,p,dt){
   if(v!==a)return a.loveT>0||(S.cut&&S.cut.a===a)?(lovePoseB(b,a,p,dt),true):false;
   if(!a.revealed)return false;
   if(a.loveCD==null)a.loveCD=rand(3.5,5);
-  if(!(a.loveT>0)){if(S.cut||xzDist(a.pos,p.pos)>9)return false;a.loveCD-=dt;if(a.loveCD>0)return false;
+  if(!(a.loveT>0)){if(S.cut||S.t-(S.cutEnd??-99)<8||S.villains.some(o=>o!==a&&o.loveT>0)||xzDist(a.pos,p.pos)>9)return false;a.loveCD-=dt;if(a.loveCD>0)return false;
     a.loveT=1.3;sfx('reveal');pop(v3(a.pos.x,2.6,a.pos.z),'💞 둘이 포즈 잡는다! 지금 갈라놔!',26,'#ff4d8d',1.3);say(a,'자기야… 저 사람 좀 봐…',1.3)}
   a.vel.set(0,0,0);a.head+=angDiff(a.head,Math.atan2(p.pos.x-a.pos.x,p.pos.z-a.pos.z))*Math.min(1,dt*10);a.posePN='loveF';
   a.loveT-=dt;if(Math.random()<dt*6)pop(v3(a.pos.x+rand(-.5,.5),1.6+Math.random()*.8,a.pos.z+rand(-.3,.3)),pick(['✨','💗','✨']),22,'#ffd1e6',.7);
-  if(a.loveT<=0){a.loveT=0;a.loveCD=rand(10,13);startLoveCut(a,b)}
+  if(a.loveT<=0){a.loveT=0;if(S.cut||S.t-(S.cutEnd??-99)<8){a.loveCD=rand(4,6);return false}a.loveCD=rand(10,13);startLoveCut(a,b)}
   return true}
 function lovePoseB(b,a,p,dt){const h=a.head,tx=a.pos.x-Math.sin(h)*.3+Math.cos(h)*.15,tz=a.pos.z-Math.cos(h)*.3-Math.sin(h)*.15;
   b.pos.x+=(tx-b.pos.x)*Math.min(1,dt*8);b.pos.z+=(tz-b.pos.z)*Math.min(1,dt*8);b.vel.set(0,0,0);b.head+=angDiff(b.head,h-.35)*Math.min(1,dt*10);b.posePN='loveM'}
 function startLoveCut(a,b){S.cut={a,b,t:0,dur:2.6};a.posePN='loveF';b.posePN='loveM';for(const o of[a,b])if(o.sayEl){o.sayT=0;o.sayEl.style.display='none'}const el=document.getElementById('loveCut');el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
   sfx('clear');buzz([20,40,20]);document.getElementById('hud').style.visibility='hidden';document.getElementById('touch').style.opacity='0'}
-function endLoveCut(){const c=S.cut;S.cut=null;document.getElementById('loveCut').hidden=true;document.getElementById('hud').style.visibility='';document.getElementById('touch').style.opacity='';
+function endLoveCut(){const c=S.cut;S.cut=null;S.cutEnd=S.t;document.getElementById('loveCut').hidden=true;document.getElementById('hud').style.visibility='';document.getElementById('touch').style.opacity='';
   const dm=Math.round((S.wave<=3?8:12)*Math.pow(.7,pk('mind')));S.mental-=dm;S.shake=Math.max(S.shake,.3);S.flash=.15;sfx('hurt');buzz([60,30,60]);
   pop(headPos(S.p,.5),`💘 마음의 상처 · 멘탈 -${dm}`,28,'#ff4d8d',1.4);if(c&&alive(c.a))say(c.a,'흥! 가자 자기야~',1.4);boo()}
 function revealGroup(v,line){if(v.grp)v.grp.forEach((o,i)=>{if(alive(o))reveal(o,i===0?line:null,i>0)});else reveal(v,line)}
