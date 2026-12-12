@@ -585,6 +585,15 @@ function buildGym(){
   const ds=new T.Mesh(new T.PlaneGeometry(1.2,.32),new T.MeshBasicMaterial({map:textTex(['카운터'],256,68,{bg:'#0d7a3c',fg:'#fff',font:"44px 'Black Han Sans',sans-serif",y0:52,x:66})}));
   ds.rotation.y=-Math.PI/2;ds.position.set(RX1-2.41,.75,.5);g.add(ds);
   addDecor(g);
+  if(XMAS){// 🎄 크리스마스: 트리 · 벽 위 전구 · 선물 상자
+    const tr=new T.Group();tr.position.set(RX1-2.6,0,RZ1-2.2);g.add(tr);const gm=lam(0x1f7a3d);
+    const trunk=box(.3,.6,.3,0x6b3f1d);trunk.position.y=.3;tr.add(trunk);
+    [[1.4,1.3,.9],[1.1,1.1,1.8],[.8,.9,2.6]].forEach(([r,h,y])=>{const c=new T.Mesh(new T.ConeGeometry(r,h,10),gm);c.position.y=y;tr.add(c)});
+    const star=new T.Mesh(new T.OctahedronGeometry(.22),new T.MeshBasicMaterial({color:0xffd23f}));star.position.y=3.25;tr.add(star);
+    const bc=[0xff3b30,0xffd23f,0x4aa3ff,0xffffff,0xff7eb6];for(let k=0;k<18;k++){const a=k*2.4,y=.7+k*.13,r=1.25-y*.38;const b2=new T.Mesh(new T.SphereGeometry(.08,8,6),new T.MeshBasicMaterial({color:bc[k%5]}));b2.position.set(Math.cos(a)*r,y,Math.sin(a)*r);tr.add(b2)}
+    for(let k=0;k<4;k++){const gb=box(.45,.35,.45,bc[k%5]);gb.position.set(rand(-1.2,1.2),.18,rand(.6,1.4));tr.add(gb);const rb=box(.47,.06,.08,0xffffff);rb.position.set(gb.position.x,.37,gb.position.z);tr.add(rb)}
+    const lights=[];for(let x=WALL_X0;x<=WALL_X1;x+=.55){const b2=new T.Mesh(new T.SphereGeometry(.07,6,5),new T.MeshBasicMaterial({color:bc[lights.length%5]}));b2.position.set(x,WALL_H+.12+Math.sin(x*1.3)*.08,WALL_Z+.15);g.add(b2);lights.push(b2)}
+    g.userData.xlights=lights}
   return g;
 }
 function addDecor(g){
@@ -699,6 +708,7 @@ const LOOKS={
   matwalker:{skin:0xe8c09a,shirt:0x60a5fa,pants:0x1e293b,hat:'cap',hatC:0xf97316,shoe:0xffffff},
   chalkhand:{skin:0xf0d0b0,shirt:0x9ca3af,pants:0x374151,hair:0x3b2416,shoe:0xeeeeee},
   chatter:{skin:0xe3b892,shirt:0xf472b6,pants:0x1f2937,hair:0x3b2416,shoe:0xeeeeee,pony:true},
+  couple:{skin:0xe3b892,shirt:0xff8fb1,pants:0x1f2937,hair:0x3b2416,shoe:0xffffff,pony:true},
   photogroup:{skin:0xd9a577,shirt:0x22d3ee,pants:0x1e293b,hair:0x111111,shoe:0xffffff},
   thief:{skin:0xc99067,shirt:0x1f1f1f,pants:0x111111,hat:'beanie',hatC:0x111111,shoe:0x555555},
   barefoot:{skin:0xd9a577,shirt:0x14b8a6,pants:0x3f3f46,shorts:true,hair:0x1a1a1a,shoe:0xd9a577},
@@ -713,9 +723,10 @@ const LOOKS={
 };
 const LOOK_VARS={
   chatter:[{skin:0xe3b892,shirt:0xf472b6,pants:0x1f2937,hair:0x3b2416,shoe:0xeeeeee,pony:true},{skin:0xc99067,shirt:0xa78bfa,pants:0x111827,hair:0x111111,shoe:0x333333},{skin:0xe8c09a,shirt:0xfde047,pants:0x334155,hat:'beanie',hatC:0x64748b,shoe:0xeeeeee}],
+  couple:[{skin:0xe3b892,shirt:0xff8fb1,pants:0x1f2937,hair:0x3b2416,shoe:0xffffff,pony:true},{skin:0xd9a577,shirt:0xff8fb1,pants:0x1f2937,hair:0x111111,shoe:0xffffff}],
   photogroup:[{skin:0xd9a577,shirt:0x22d3ee,pants:0x1e293b,hair:0x111111,shoe:0xffffff},{skin:0xe3b892,shirt:0xfb923c,pants:0x1f2937,hair:0x5a3a22,shoe:0xeeeeee,pony:true},{skin:0xc58b5c,shirt:0x4ade80,pants:0x111827,hat:'cap',hatC:0x111111,shoe:0x333333}],
 };
-const GROUPS=new Set(['chatter','photogroup']);
+const GROUPS=new Set(['chatter','photogroup','couple']);
 const INNO_LOOKS=[
   {skin:0xe8c09a,shirt:0x3aa0ff,pants:0x2d2d33,hair:0x3b2416,shoe:0xcc3333,pony:true},
   {skin:0xb98059,shirt:0xf4f1ea,pants:0x4a3b2e,hair:0x111111,shoe:0x224466},
@@ -733,7 +744,9 @@ function makePerson(look,s=1){
   if(look.bag){const b=mk(.14,.14,.12,M(0xf4f1ea));b.position.set(0,.04,-.17);body.add(b)}
   const head=new T.Group();head.position.y=.72;body.add(head);
   const hm=new T.Mesh(new T.SphereGeometry(.14,12,10),skin);hm.position.y=.08;head.add(hm);
-  if(look.hat==='beanie'||look.hat==='cap'){const h=new T.Mesh(new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI/2),M(look.hatC));h.position.y=.1;head.add(h);
+  if(look.hat==='santa'){const r=M(0xd62828),w=M(0xf8f8f8);const c=new T.Mesh(new T.ConeGeometry(.15,.3,12),r);c.position.set(0,.3,-.03);c.rotation.x=-.35;head.add(c);
+    const br=new T.Mesh(new T.CylinderGeometry(.155,.155,.06,12),w);br.position.y=.14;head.add(br);const bl=new T.Mesh(new T.SphereGeometry(.045,8,6),w);bl.position.set(0,.44,-.12);head.add(bl)}
+  else if(look.hat==='beanie'||look.hat==='cap'){const h=new T.Mesh(new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI/2),M(look.hatC));h.position.y=.1;head.add(h);
     if(look.hat==='cap'){const br=mk(.16,.02,.14,M(look.hatC));br.position.set(0,.11,-.17);head.add(br)}}
   else if(!look.bald){const h=new T.Mesh(new T.SphereGeometry(.146,12,8,0,Math.PI*2,0,Math.PI*.55),M(look.hair));h.position.y=.09;h.rotation.x=-.25;head.add(h);
     if(look.pony){const p=mk(.07,.2,.07,M(look.hair));p.position.set(0,.02,-.15);p.rotation.x=.4;head.add(p)}}
@@ -912,6 +925,7 @@ const VT={
   matwalker:{name:'매트 산책러',hp:3,speed:2.0,score:150,drain:.35},
   chalkhand:{name:'초크 손자국 놈',hp:3,speed:2.25,score:150,drain:.3},
   chatter:{name:'벽 앞 수다 모임',hp:2,speed:2.12,score:80,drain:.25},
+  couple:{name:'매트 위 꽁냥 커플',hp:2,speed:2.1,score:90,drain:.3},
   photogroup:{name:'매트 위 인증샷 무리',hp:2,speed:2.25,score:80,drain:.3},
   thief:{name:'락커 털이범',hp:3,speed:2.5,score:300,drain:.4},
   barefoot:{name:'맨발 클라이머',hp:3,speed:2.25,score:150,drain:.4},
@@ -934,6 +948,7 @@ const LINES={
   matwalker:{idle:['(폰 보면서 어슬렁)','어디 앉지~','(매트 위 산책 중)'],hurt:['아 지나가는 건데?!','길이 여기밖에 없잖아요!']},
   chalkhand:{idle:[],hurt:['아 손 좀 털게요!','초크 좀 묻은 거 갖고!']},
   chatter:{idle:['ㅋㅋㅋ 그래서 걔가~','아 진짜?? 대박','근데 저번에 그 문제 있잖아','아 오늘 몸이 안 풀리네~','ㅋㅋㅋㅋㅋ'],hurt:['아 왜요?!','얘기 중이었는데!']},
+  couple:{idle:['자기야 여기서 한 장 찍자~','우리 1일 기념 볼더링~','손 잡고 같이 매달리자 ㅎㅎ','자기 팔 왜 이렇게 두꺼워~','오구오구 잘했어요~','사랑의 멋짐을 모르는 당신은 불쌍해요~'],hurt:['자기야!!!','우리 사이 갈라놓지 마요!!']},
   photogroup:{idle:['하나 둘 셋 김치~','한 장만 더!','이번엔 점프샷!','다들 손 브이~'],hurt:['아 사진 흔들렸잖아!','왜 때려요?!']},
   thief:{idle:[],hurt:['놔! 놔!!','아 걸렸다!']},
   barefoot:{idle:['맨발이 그립감 최고지~','신발은 사치야','발가락으로 잡는 거야'],hurt:['발 시원한데 왜요!','신발 답답하단 말이에요!']},
@@ -1150,6 +1165,7 @@ function updateWalkers(dt){
 // ================= daily challenge =================
 function kstDay(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,'')}
 const DAY=kstDay();
+const XMAS=DAY.slice(4,6)==='12';   // 12월: 크리스마스 이벤트 (눈·트리·산타 모자·캐럴 장식)
 // 이번 주(한국 시간 월요일 시작) 키: 월요일 날짜 yyyymmdd
 const WEEK=(()=>{const d=new Date(Date.now()+9*3600e3);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10).replace(/-/g,'')})();
 const weekLabel=w=>`${+w.slice(4,6)}/${+w.slice(6)}주`;
@@ -1167,7 +1183,7 @@ const modIs=id=>!!(S&&S.daily&&TODAY_MOD.id===id);
 const DAY_LABEL=`${+DAY.slice(4,6)}월 ${+DAY.slice(6)}일`;
 document.getElementById('dailyMod').textContent=`${DAY_LABEL} · 오늘의 규칙: ${TODAY_MOD.name}`;
 function dailyWave(n){
-  const r=rngFor(n),pool=['sitter','chalker','crowder','sprayer','dumper','filmer','locker','hogger','thief','screamer','spoiler','chalkhand','chatter','photogroup','matwalker','matwalker','barefoot','cutter','earphone','toiletshoe'];
+  const r=rngFor(n),pool=['sitter','chalker','crowder','sprayer','dumper','filmer','locker','hogger','thief','screamer','spoiler','chalkhand','chatter','photogroup','couple','matwalker','matwalker','barefoot','cutter','earphone','toiletshoe'];
   const k=n<=4?n+1:Math.min(9,3+Math.floor((n-5)/1.4));const list=[];for(let i=0;i<k;i++)list.push(pool[(r()*pool.length)|0]);
   if(n%5===0)list.unshift('boss');return list;
 }
@@ -1259,7 +1275,7 @@ function updateStaff(dt){
 const markerGeo=new T.ConeGeometry(.13,.28,4),markerMat=new T.MeshBasicMaterial({color:0xff3b30,depthTest:false,transparent:true});
 function spawn(type,opt){
   let force=null;if(typeof type==='string'&&type.startsWith('boss:')){force=type.slice(5);type='boss'}
-  const gi=opt?opt.gi:0,look=LOOK_VARS[type]?LOOK_VARS[type][gi%3]:LOOKS[type];
+  let gi=opt?opt.gi:0,look=LOOK_VARS[type]?LOOK_VARS[type][gi%LOOK_VARS[type].length]:LOOKS[type];if(XMAS&&type!=='boss')look=Object.assign({},look,{hat:'santa'});
   const bossIdx=force?({base:1,stink:2,close:0})[force]:Math.floor(((S&&S.wave)||5)/5)%3,stink=type==='boss'&&bossIdx===2,close=type==='boss'&&bossIdx===0;
   const d=VT[type],m=makePerson(stink?LOOKS.stinkboss:close?LOOKS.closeboss:look,d.s||1);scene.add(m.root);scene.add(m.shadow);
   const w=S?S.wave:1;const hp0=d.hp+(modIs('hp')?(type==='boss'?4:1):0)+(type==='boss'?bossBonus(w):hpBonus(w));
@@ -1280,7 +1296,7 @@ function spawn(type,opt){
     const tag=v.variant==='stink'?'"암벽화 안 빤 지 3년째"':v.variant==='close'?'"마감은 내가 정한다"':'"여기 10년 다녔어"';
     S.slow=Math.min(S.slow||1,.35);S.slowT=Math.max(S.slowT||0,.9);S.camFocus={v,t:1.3};S.shake=Math.max(S.shake,.25);sfx('slam');buzz([60,40,60]);
     announce('VS  '+nm,tag,'#ff3b30','clamp(30px,9.5vw,52px)',1.6)},700);
-  if(GROUPS.has(type)&&!opt){const grp=[v];for(let i=1;i<3;i++)grp.push(spawn(type,{gi:i}));grp.forEach(o=>o.grp=grp)}
+  if(GROUPS.has(type)&&!opt){const grp=[v];for(let i=1;i<(type==='couple'?2:3);i++)grp.push(spawn(type,{gi:i}));grp.forEach(o=>o.grp=grp)}
   return v;
 }
 // 빌런이 참교육당했을 때 옆 회원 반응(타입별 공감 한마디)
@@ -1288,7 +1304,7 @@ const REACT={sitter:['드디어 매트 비었다','저기 3시간 앉아 있었�
   chalker:['콜록… 이제 숨 쉬겠다','초크 구름 걷혔다','앞이 보인다 앞이'],crowder:['안 겹친다며 ㅋㅋ','이제 내 차례 맞지?','거리두기 성공'],
   filmer:['삼각대 치워졌다','이것도 찍어줄까?','그거 역광이었어'],sprayer:['베타 안 물어봤는데 ㅋㅋ','드디어 조용','내 문제 내가 풀게요'],
   spoiler:['내 프로젝트 지켰다','남의 문제 건들지 마라'],matwalker:['매트는 산책로가 아니야','착지 구역 확보'],
-  chatter:['벽 앞이 비었다','수다는 휴게실에서~'],photogroup:['인증샷은 매트 밖에서~','단체샷 끝났나 봐'],
+  chatter:['벽 앞이 비었다','수다는 휴게실에서~'],photogroup:['인증샷은 매트 밖에서~','단체샷 끝났나 봐'],couple:['신성한 암장에서 꽁냥 금지','데이트는 카페에서~','눈 정화 완료'],
   thief:['내 초크백 돌아왔다','경찰 안 불러도 되겠다'],screamer:['귀가 살았다','조용히 완등하는 사람이 멋있음'],
   hogger:['드디어 내 차례!','그 문제 40분 붙어 있었음'],chalkhand:['홀드 브러싱하러 간다','손자국 다 지워야겠네'],
   barefoot:['양말이라도 신지...','맨발은 좀 그렇잖아'],cutter:['줄 서 있었는데 ㅋㅋ','순서 지키자 순서'],
@@ -1304,7 +1320,7 @@ function startWave(){
   S.wave++;const n=S.wave;let list;
   if(S.daily)list=dailyWave(n);
   else if(n<=WAVES.length)list=WAVES[n-1].slice();
-  else if(!S.daily){const k=waveCount(n);list=[];for(let i=0;i<k;i++)list.push(pick(['sitter','sitter','chalker','crowder','sprayer','dumper','filmer','locker','hogger','thief','screamer','spoiler','chalkhand','chatter','photogroup','matwalker','matwalker','barefoot','cutter','earphone','toiletshoe']));const th=n>=17&&n%10===7?THEMES[Math.floor((n-17)/10)%THEMES.length]:null;if(th){S.theme=th[0];list=list.map((x,i)=>th[1+i%(th.length-1)])}else S.theme=null;
+  else if(!S.daily){const k=waveCount(n);list=[];for(let i=0;i<k;i++)list.push(pick(['sitter','sitter','chalker','crowder','sprayer','dumper','filmer','locker','hogger','thief','screamer','spoiler','chalkhand','chatter','photogroup','couple','matwalker','matwalker','barefoot','cutter','earphone','toiletshoe']));const th=n>=17&&n%10===7?THEMES[Math.floor((n-17)/10)%THEMES.length]:null;if(th){S.theme=th[0];list=list.map((x,i)=>th[1+i%(th.length-1)])}else S.theme=null;
     if(n%5===0)list.unshift('boss');if(n%50===0){const vs=['boss:base','boss:stink','boss:close'];list=list.filter(x=>x!=='boss');list.unshift(...(n%100===0?vs:['boss:base','boss:stink']))}}
   if(!S.daily&&S.wave>=6&&S.wave%5&&!S.theme&&Math.random()<.35){S.ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];if(S.ev.k==='setting'){S.walkerT=2;[0,500,1000].forEach(d=>setTimeout(()=>{if(S&&!S.over&&S.walkers.length<6)spawnWalker()},d))}setTimeout(()=>{if(S&&S.ev){crowdMurmur(S.ev.crowd,.5);sfx('clear')}},700)}
   S.queue=list;S.spawnT=.35;
@@ -1385,6 +1401,11 @@ function multiKO(){if(!S||S.over)return;const m=S.mk||(S.mk={n:0,t:-9});m.n=S.t-
 function routeStart(p){p.route=null;if(p.pos.y>.9)return;for(const pr of PROBLEMS)if(Math.abs(p.pos.x-pr.x)<.6){p.route=pr;if(pr.cd<=0)pop(headPos(p,.6),`스타트! ${pr.grade} · TOP까지`,24,pr.css,1.4);sfx('ding');return}}
 function knockOut(v,kind,dir){
   addStars(v);
+  if(v.type==='couple'&&v.grp&&dir){const mate=v.grp.find(o=>o!==v),fk=kind==='dive'||v.lastKind==='dive';
+    if(fk){// 날라차기로 갈라놓으면 특별 연출: 슬로우 + 💔 + 보너스
+      S.slow=Math.min(S.slow||1,.2);S.slowT=Math.max(S.slowT||0,.9);S.shake=Math.max(S.shake,.5);S.flash=.25;const g=addScore(800);
+      v.lastWords=1;say(v,'사랑의 멋짐을 모르는 당신은 불쌍해요…',2.6,true);announce('💔 커플 브레이커!!',`날라차기로 갈라놨다 +${g}`,'#ff4d8d',0,1.3);for(let k=0;k<6;k++)setTimeout(()=>{if(S&&!S.over)pop(v3(v.pos.x+rand(-1,1),1.6+Math.random(),v.pos.z+rand(-.5,.5)),pick(['💔','💔','💥']),34,'#ff4d8d',1)},k*70);cheer(2);sfx('slam')}
+    if(mate&&alive(mate)&&!mate.ko){pop(headPos(mate,.4),'자기야!!!',28,'#ff4d8d',1.2);setTimeout(()=>{if(S&&!S.over&&alive(mate)&&!mate.ko){mate.hp=1;if(!mate.revealed)reveal(mate,null,true);hitVillain(mate,'domino',fk?v3(-dir.x,0,-dir.z).normalize():dir)}},140)}}
   if(Math.random()<.4&&dir){flyShoe(v,dir);if(Math.random()<.5)setTimeout(()=>{if(S&&!S.over)pop(headPos(v,.2),pick(['암벽화 벗겨짐!','신발 날아감 ㅋㅋ','창갈이 각']),22,'#fff',.9)},120)}
   v.ko=true;v.onWall=false;v.state='fly';
   const hk=v.heavy?.85:1;
@@ -1433,7 +1454,7 @@ function hitInnocent(n,dir){
 // 정화된 빌런이 나가면서 하는 다짐 (자기 민폐에 맞춰서)
 const REFORM_PROMISE={cutter:'줄 서서 기다릴게요',earphone:'이어폰 빼고 주변 볼게요',toiletshoe:'화장실은 슬리퍼 신고 갈게요',sitter:'이제 매트엔 안 앉을게요',dumper:'짐은 락커에 넣을게요!',chalker:'이제 버킷 안에서만 바를게요',crowder:'...겹치는 거 맞았어요',
   filmer:'촬영은 양해 구하고 할게요',sprayer:'베타는 물어보면 알려줄게요',spoiler:'남의 문제 안 건드릴게요',matwalker:'매트 가장자리로 다닐게요',
-  chatter:'수다는 휴게실에서 할게요',photogroup:'사진은 매트 밖에서 찍을게요',thief:'가져간 거 돌려놓을게요...',screamer:'이제 조용히 떨어질게요',
+  chatter:'수다는 휴게실에서 할게요',photogroup:'사진은 매트 밖에서 찍을게요',couple:'꽁냥은 집에 가서 할게요...',thief:'가져간 거 돌려놓을게요...',screamer:'이제 조용히 떨어질게요',
   hogger:'다른 분들 먼저 하세요~',barefoot:'암벽화 신고 올게요',chalkhand:'손 씻고 다닐게요'};
 const REFORM_LINES=['덕분에 건강해졌어요. 감사합니다!','어깨가 하나도 안 아파요...! 착하게 살게요','팔꿈치 통증이 사라졌어요 ㅠㅠ 매너 지킬게요','손가락이 다 나았어요! 감사합니다!','저 그동안 왜 그랬을까요... 죄송합니다','이제 매트에 안 앉을게요... 감사합니다'];
 function addUlt(n){if(!S)return;const was=S.ult;S.ult=Math.min(100,(S.ult||0)+n);if(was<100&&S.ult>=100){if(!coachDone('c'))setTimeout(coachUlt,300);pop(headPos(S.p,.8),'체외충격파 준비! (공격 길게)',24,'#7fc8ff',1.6);sfx('charge')}}
@@ -1850,6 +1871,13 @@ const AI={
     v.timer-=dt;if(v.timer<=0){v.timer=rand(2.2,3.6);v.pointT=.5;say(v,pick(LINES.chatter.idle),1.8)}
     if(v.pointT>0)v.pointT-=dt;
     if(v.revealed&&v.gi===0&&Math.random()<dt*.12)crowdMurmur(['저기 좀 비켜주지...','문제를 못 붙잖아','수다는 밖에서 좀...'],.2);
+  },
+  couple(v,dt,p,d){
+    const sp=groupSpot(v,()=>({x:rand(WALL_X0+2,WALL_X1-2),z:WALL_Z+1.6}));const me=v.gi||0,tx=sp.x+(me?.32:-.32),tz=sp.z;
+    if(Math.hypot(tx-v.pos.x,tz-v.pos.z)>.2){walkTo(v,tx,tz,d.speed,dt);v.posePN=null;return}
+    v.vel.set(0,0,0);faceTo(v,sp.x,sp.z+(me?.1:-.1),dt);v.posePN=me?(Math.sin(v.anim*2)>0?'cheer':'stand'):'film';
+    v.heartT=(v.heartT==null?rand(.4,1.2):v.heartT)-dt;if(v.heartT<=0){v.heartT=rand(1.2,1.8);pop(v3(v.pos.x,2.1+Math.random()*.3,v.pos.z),pick(['💕','❤️','💗']),26,'#ff4d8d',1)}
+    if(!me){v.shotT=(v.shotT==null?2.2:v.shotT)-dt;if(v.shotT<=0){v.shotT=rand(2.8,3.8);sfx('shutter');say(v,pick(LINES.couple.idle),1.8);pop(v3(sp.x,2.5,sp.z),'찰칵📸 꽁냥',26,'#fff',1);revealGroup(v,'(매트 한가운데서 꽁냥꽁냥 · 날라차기로 갈라놔!)')}}
   },
   photogroup(v,dt,p,d){
     const sp=groupSpot(v,()=>{const cl=S.inno.filter(n=>n.state==='climb');const x=cl.length?pick(cl).pos.x:pick(PROBLEMS).x;return{x:clamp(x,WALL_X0+1,WALL_X1-1),z:WALL_Z+1.05}});
@@ -2340,7 +2368,7 @@ function syncScene(){
         v.arrow.style.display='';v.arrow.style.transform=`translate(${cx}px,${cy}px) translate(-50%,-50%) rotate(${Math.atan2(dy,dx)*180/Math.PI+90}deg)`}
     }
     if(onScr||!showTag||viewMode!=='3rd')v.arrow.style.display='none';
-    if(v.sayEl&&v.sayT>0&&v.state!=='fly'&&v.state!=='down')placeLbl(v.sayEl,v.pos.x,top+(showTag?1.15:.35),v.pos.z);else if(v.sayEl)v.sayEl.style.display='none';
+    if(v.sayEl&&v.sayT>0&&(v.lastWords||v.state!=='fly'&&v.state!=='down'))placeLbl(v.sayEl,v.pos.x,top+(showTag?1.15:.35),v.pos.z);else if(v.sayEl)v.sayEl.style.display='none';
   }
   {const tg=p.state==='ground'&&!p.held?getTarget(p):p.held;
    targetRing.visible=!!tg;if(tg){targetRing.position.set(tg.pos.x,.09,tg.pos.z);targetRing.scale.setScalar(tg.s*(1+Math.sin(S.t*10)*.08));targetRing.material.color.setHex(p.held?0x46d18c:0xffd23f)}}
@@ -2468,7 +2496,7 @@ document.getElementById('nameOk').addEventListener('click',async()=>{
 });
 document.getElementById('nameIn').addEventListener('keydown',e=>{if(e.code==='Enter'){e.preventDefault();document.getElementById('nameOk').click()}});
 document.querySelectorAll('.lbtabs button').forEach(b=>b.addEventListener('click',()=>{LB.view=b.dataset.v;renderLB()}));
-if(GYM)document.getElementById('eyebrow').textContent=`${GYM.name} × 참교육 클라이밍`;
+if(GYM)document.getElementById('eyebrow').textContent=`${GYM.name} × 참교육 클라이밍`;else if(XMAS)document.getElementById('eyebrow').textContent='🎄 크리스마스 참교육 이벤트';
 function renderLB(){
   {const t=document.getElementById('topOne'),f=LB.all.top&&LB.all.top[0];if(f&&Number(f.best)>0){t.hidden=false;t.textContent='';t.append('👑 현재 1위 ');const b=document.createElement('b');b.textContent=f.name;t.append(b,` · ${Number(f.best).toLocaleString()}점`)}else t.hidden=true}
   const B=brd(LB.view);
@@ -2658,10 +2686,17 @@ document.getElementById('hlSave').addEventListener('click',async e=>{
 
 // ================= loop =================
 let last=performance.now();
+let snow=null;
+if(XMAS){const n=420,geo=new T.BufferGeometry(),pa=new Float32Array(n*3);for(let i=0;i<n;i++){pa[i*3]=rand(RX0,RX1);pa[i*3+1]=rand(0,7);pa[i*3+2]=rand(WALL_Z,RZ1)}
+  geo.setAttribute('position',new T.BufferAttribute(pa,3));const sc=document.createElement('canvas');sc.width=sc.height=32;{const q=sc.getContext('2d'),gr=q.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,255,255,.8)');gr.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=gr;q.fillRect(0,0,32,32)}
+  snow=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.11,map:new T.CanvasTexture(sc),transparent:true,opacity:.9,depthWrite:false}));scene.add(snow)}
+function updSnow(dt,now){if(!snow)return;const a=snow.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*(.5+(i%7)*.06);a[i]+=Math.sin(now/900+i)*dt*.15;if(a[i+1]<0){a[i+1]=7;a[i]=rand(RX0,RX1);a[i+2]=rand(WALL_Z,RZ1)}}
+  snow.geometry.attributes.position.needsUpdate=true;if(gymGroup&&gymGroup.userData.xlights){const L=gymGroup.userData.xlights;for(let k=0;k<L.length;k++)L[k].visible=((k+Math.floor(now/450))%3)!==0}}
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(running)update(dt);
   if(S){if(running)syncScene();updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
+  updSnow(Math.min(.05,dt),now);
   renderer.render(scene,camera);
   if(hlReq&&S&&running){hlReq.delay-=dt;if(hlReq.delay<=0)grabHighlight()}
   requestAnimationFrame(frame);
@@ -2676,7 +2711,7 @@ function vsHud(){const el=document.getElementById('vsTxt');if(!VS||!S){el.hidden
   if(S.score>=VS.score){if(!S.vsWon){S.vsWon=true;pop(headPos(S.p,1.3),`🔥 ${VS.name} 추월!!!`,40,'#46d18c',1.8);cheer(2);sfx('clear');buzz([30,30,90])}el.className='won';el.textContent=`🔥 ${VS.name} 추월! +${(S.score-VS.score).toLocaleString()}`}
   else{el.className='';el.textContent=`🔥 ${VS.name} ${VS.score.toLocaleString()}까지 ${(VS.score-S.score).toLocaleString()}`}}
 // ---- 빌런 도감: 참교육한 빌런 종류를 이 기기에 모음 ----
-const DEX_KEYS=['sitter','dumper','chalker','crowder','filmer','locker','sprayer','spoiler','matwalker','chatter','photogroup','thief','screamer','hogger','chalkhand','barefoot','cutter','earphone','toiletshoe','boss','stinkboss','closeboss'];
+const DEX_KEYS=['sitter','dumper','chalker','crowder','filmer','locker','sprayer','spoiler','matwalker','chatter','photogroup','couple','thief','screamer','hogger','chalkhand','barefoot','cutter','earphone','toiletshoe','boss','stinkboss','closeboss'];
 function dexGet(){try{return JSON.parse(LS.get('chamgyo3d-dex')||'{}')||{}}catch(e){return {}}}
 function dexName(k){return k==='stinkboss'?'발냄새 대마왕':k==='closeboss'?'마감 대마왕':VT[k].name}
 function dexAdd(k){if(!DEX_KEYS.includes(k)||S&&S.demo)return;const d=dexGet(),first=!d[k];d[k]=(d[k]||0)+1;try{LS.set('chamgyo3d-dex',JSON.stringify(d))}catch(e){}
