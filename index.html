@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>참교육 클라이밍</title>
 <meta name="description" content="클라이밍 센터 빌런들을 참교육하라! 친구들과 랭킹 대결하는 액션 게임">
 <meta property="og:type" content="website">
@@ -250,6 +250,10 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
 #loveCut.go{animation:lcZoom 2.6s ease-out}
 @keyframes lcZoom{0%{background-size:140% 140%;filter:brightness(2)}8%{filter:brightness(1)}}
 </style>
+<script>
+// 더블탭 확대 막기(아이폰 사파리는 user-scalable=no를 무시함)
+(()=>{let last=0;document.addEventListener('touchend',e=>{const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select'))return;const n=Date.now();if(n-last<350&&e.changedTouches.length===1)e.preventDefault();last=n},{passive:false});document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
+</script>
 </head>
 <body>
 <canvas id="game"></canvas>
