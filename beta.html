@@ -2797,8 +2797,13 @@ if(XMAS){const n=420,geo=new T.BufferGeometry(),pa=new Float32Array(n*3);for(let
   snow=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.11,map:new T.CanvasTexture(sc),transparent:true,opacity:.9,depthWrite:false}));scene.add(snow)}
 function updSnow(dt,now){if(!snow)return;const a=snow.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*(.5+(i%7)*.06);a[i]+=Math.sin(now/900+i)*dt*.15;if(a[i+1]<0){a[i+1]=7;a[i]=rand(RX0,RX1);a[i+2]=rand(WALL_Z,RZ1)}}
   snow.geometry.attributes.position.needsUpdate=true;if(gymGroup&&gymGroup.userData.xlights){const L=gymGroup.userData.xlights;for(let k=0;k<L.length;k++)L[k].visible=((k+Math.floor(now/450))%3)!==0}}
+/* 폰 성능 자동 조절: 게임 중 3초 평균이 느리면 ① 회원 외곽선 끄기 → ② 화면 해상도 낮추기 (한 번씩만) */
+const PERF={acc:0,n:0,step:0};
+function perfWatch(raw){if(!S||S.demo||!running||document.hidden||raw>250)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<3000)return;
+  const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;if(avg<28||PERF.step>=2)return;PERF.step++;
+  if(PERF.step===1){if(typeof OUTLN!=='undefined')OUTLN.visible=false}else{renderer.setPixelRatio(1);resize()}}
 function frame(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  perfWatch(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;
   if(running)update(dt);
   if(S){if(running)syncScene();updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
   updSnow(Math.min(.05,dt),now);
@@ -2890,7 +2895,7 @@ requestAnimationFrame(frame);
 // 타이틀 화면: 처음 누르는 순간 잔잔한 음악 (브라우저는 터치 전 소리를 막음)
 function titleMusic(){if(BGM.iv||document.getElementById('title').hidden)return;initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();bgmStart('title')}
 addEventListener('pointerdown',titleMusic,true);addEventListener('keydown',titleMusic,true);
-window.__game={makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
+window.__game={get PERF(){return PERF},makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
 })();
 </script>
 </body>
