@@ -754,79 +754,36 @@ const INNO_LOOKS=[
 ];
 const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
 const shadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false});
-/* 새 캐릭터 모델(hero.bin): 같은 주소의 데이터 파일. 못 읽으면 기존 상자 캐릭터로 진행 */
-let HERO=null,useHero=false;
-const heroReady=new Promise(res=>{setTimeout(res,4000);
- try{fetch('hero.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={},lab={},col={};
-  for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),C=new Uint8Array(b.slice(o,o+=p.v*3));
-    const pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/32767;
-    const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(pos,3));ge.setIndex(new T.BufferAttribute(I,1));
-    ge.setAttribute('normal',new T.BufferAttribute(N,3,true));
-    if(p.l){lab[p.n]=new Uint8Array(b.slice(o,o+=p.v));col[p.n]=C}else ge.setAttribute('color',new T.BufferAttribute(C,3,true));
-    g[p.n]=ge}
-  HERO={g,j:h.j,lab,col};res()}).catch(()=>res())}catch(e){res()}});
-const TOON=(()=>{const d=new Uint8Array([100,96,118,255,165,160,176,255,228,226,232,255]);const t=new T.DataTexture(d,3,1,T.RGBAFormat);t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t})();
-const OUTL=new T.MeshBasicMaterial({color:0x1a1420,side:T.BackSide});OUTL.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.017;')};
-const OUTLN=OUTL.clone();OUTLN.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.009;')};
-const toonMat=()=>new T.MeshToonMaterial({vertexColors:true,side:T.DoubleSide,gradientMap:TOON});
-function heroLimbs(body,ms,pre){const limb=n=>{const j=new T.Group();j.position.fromArray(HERO.j[n]);body.add(j);j.add(ms(pre+n+'U'));const k=new T.Group();k.position.fromArray(HERO.j[n+'K']);j.add(k);k.add(ms(pre+n+'D'));return{j,k}};
-  return{armL:limb('armL'),armR:limb('armR'),legL:limb('legL'),legR:limb('legR')}}
-const outlined=(ge,mat,o=OUTL)=>{const m=new T.Mesh(ge,mat);m.add(new T.Mesh(ge,o));return m};
-function makeHero(s){
-  const mat=toonMat(),mats=[mat];const ms=n=>outlined(HERO.g[n],mat);
-  const root=new T.Group(),body=new T.Group();root.add(body);body.position.y=.95;body.add(ms('body'));
-  const head=new T.Group();head.position.fromArray(HERO.j.head);body.add(head);head.add(ms('head'));
-  const {armL,armR,legL,legR}=heroLimbs(body,ms,'');
-  const phone=new T.Group();armR.k.add(phone);phone.visible=false;
-  const sh=new T.Mesh(new T.PlaneGeometry(.9,.9),shadowMat);sh.rotation.x=-Math.PI/2;sh.renderOrder=1;
-  root.scale.setScalar(s);
-  return{root,body,head,armL,armR,legL,legR,mats,phone,shadow:sh,s,flash:0,hat:null,hero:1};
-}
-/* 회원·빌런: 같은 모델의 가벼운 버전에 각자 옷·피부·머리색을 입힘 */
-const hexB=h=>[h>>16&255,h>>8&255,h&255];
-function npcParts(look,body,mats){
-  const mat=toonMat();mats.push(mat);const sk=hexB(look.skin),sh=hexB(look.shirt),pa=hexB(look.pants),so=hexB(look.shoe),ha=hexB(look.hair||0x1a1a1a);
-  const pal={0:sk,1:ha,2:sh,3:pa,4:so,6:sh.map(v=>v+(255-v)*.55),7:pa.map(v=>v*.6),9:[244,241,234]};
-  const ms=(n,ol=n!=='nhead')=>{const src=HERO.g[n],L=HERO.lab[n],B=HERO.col[n],c=new Uint8Array(B.length);
-    const p8=Object.assign({},pal,{8:/armLU|armRU/.test(n)&&!look.tank?sh:sk});
-    for(let i=0;i<L.length;i++){const l=L[i];if(l===5){c[i*3]=B[i*3];c[i*3+1]=B[i*3+1];c[i*3+2]=B[i*3+2]}else{const q=p8[l],f=B[i*3]/128;c[i*3]=Math.min(255,q[0]*f);c[i*3+1]=Math.min(255,q[1]*f);c[i*3+2]=Math.min(255,q[2]*f)}}
-    const ge=new T.BufferGeometry();ge.setAttribute('position',src.attributes.position);ge.setAttribute('normal',src.attributes.normal);ge.setIndex(src.index);ge.setAttribute('color',new T.BufferAttribute(c,3,true));
-    return ol?outlined(ge,mat,OUTLN):new T.Mesh(ge,mat)};
-  body.add(ms('nbody'));if(look.bag)body.add(ms('nbag'));
-  const L=heroLimbs(body,ms,'n');
-  const hairOn=!look.bald&&look.hat!=='beanie'&&look.hat!=='cap';
-  L.acc=head=>{head.add(ms('nhead'));if(hairOn)head.add(ms('nhair'));const a=new T.Group();a.position.set(0,.036,.02);a.scale.setScalar(1.36);head.add(a);return a};
-  L.hairOn=hairOn;return L;
-}
 function makePerson(look,s=1){
-  const mats=[];const M=c=>{const m=new T.MeshToonMaterial({color:c,gradientMap:TOON});mats.push(m);return m};
+  const mats=[];const M=c=>{const m=new T.MeshLambertMaterial({color:c});mats.push(m);return m};
   const skin=M(look.skin),shirt=M(look.shirt),pants=M(look.pants),shoe=M(look.shoe);
   const root=new T.Group(),body=new T.Group();root.add(body);body.position.y=.95;
   const mk=(w,h,d,m)=>new T.Mesh(new T.BoxGeometry(w,h,d),m);
-  const NP=useHero?npcParts(look,body,mats):null;const torso=new T.Group();torso.position.y=.35;body.add(torso);if(!NP){torso.add(mk(.42,.58,.25,shirt));const hips=mk(.38,.18,.23,pants);hips.position.y=.02;body.add(hips)}
-  if(look.bag&&!NP){const b=mk(.14,.14,.12,M(0xf4f1ea));b.position.set(0,.04,-.17);body.add(b)}
-  const head=new T.Group();head.position.y=NP?HERO.j.head[1]:.72;body.add(head);const hd=NP?NP.acc(head):head;
-  if(!NP){const hm=new T.Mesh(new T.SphereGeometry(.14,12,10),skin);hm.position.y=.08;head.add(hm)}
-  let hatG=null;if(look.hat==='santa'){const r=M(0xd62828),w=M(0xf8f8f8);hatG=new T.Group();hd.add(hatG);const c=new T.Mesh(new T.ConeGeometry(.15,.3,12),r);c.position.set(0,.3,-.03);c.rotation.x=-.35;hatG.add(c);
+  const torso=mk(.42,.58,.25,shirt);torso.position.y=.35;body.add(torso);
+  const hips=mk(.38,.18,.23,pants);hips.position.y=.02;body.add(hips);
+  if(look.bag){const b=mk(.14,.14,.12,M(0xf4f1ea));b.position.set(0,.04,-.17);body.add(b)}
+  const head=new T.Group();head.position.y=.72;body.add(head);
+  const hm=new T.Mesh(new T.SphereGeometry(.14,12,10),skin);hm.position.y=.08;head.add(hm);
+  let hatG=null;if(look.hat==='santa'){const r=M(0xd62828),w=M(0xf8f8f8);hatG=new T.Group();head.add(hatG);const c=new T.Mesh(new T.ConeGeometry(.15,.3,12),r);c.position.set(0,.3,-.03);c.rotation.x=-.35;hatG.add(c);
     const br=new T.Mesh(new T.CylinderGeometry(.155,.155,.06,12),w);br.position.y=.14;hatG.add(br);const bl=new T.Mesh(new T.SphereGeometry(.045,8,6),w);bl.position.set(0,.44,-.12);hatG.add(bl)}
-  else if(look.hat==='beanie'||look.hat==='cap'){const h=new T.Mesh(new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI/2),M(look.hatC));h.position.y=.1;hd.add(h);
-    if(look.hat==='cap'){const br=mk(.16,.02,.14,M(look.hatC));br.position.set(0,.11,-.17);hd.add(br)}}
-  else if(!look.bald){if(!NP){const h=new T.Mesh(new T.SphereGeometry(.146,12,8,0,Math.PI*2,0,Math.PI*.55),M(look.hair));h.position.y=.09;h.rotation.x=-.25;hd.add(h)}
-    if(look.pony){const p=mk(.07,.2,.07,M(look.hair));p.position.set(0,.02,-.15);p.rotation.x=.4;hd.add(p)}}
-  if(look.longHair){const hm2=M(look.hair);const bk=mk(.3,.42,.08,hm2);bk.position.set(0,-.04,-.12);hd.add(bk);
-    for(const sx of[-1,1]){const st=mk(.06,.26,.07,hm2);st.position.set(sx*.135,0,.03);hd.add(st)}
+  else if(look.hat==='beanie'||look.hat==='cap'){const h=new T.Mesh(new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI/2),M(look.hatC));h.position.y=.1;head.add(h);
+    if(look.hat==='cap'){const br=mk(.16,.02,.14,M(look.hatC));br.position.set(0,.11,-.17);head.add(br)}}
+  else if(!look.bald){const h=new T.Mesh(new T.SphereGeometry(.146,12,8,0,Math.PI*2,0,Math.PI*.55),M(look.hair));h.position.y=.09;h.rotation.x=-.25;head.add(h);
+    if(look.pony){const p=mk(.07,.2,.07,M(look.hair));p.position.set(0,.02,-.15);p.rotation.x=.4;head.add(p)}}
+  if(look.longHair){const hm2=M(look.hair);const bk=mk(.3,.42,.08,hm2);bk.position.set(0,-.04,-.12);head.add(bk);
+    for(const sx of[-1,1]){const st=mk(.06,.26,.07,hm2);st.position.set(sx*.135,0,.03);head.add(st)}
     if(look.ribbon){const rb=M(look.ribbon),bow=new T.Group();const k1=mk(.1,.07,.04,rb),k2=mk(.1,.07,.04,rb),kc=mk(.04,.05,.05,rb);k1.position.x=-.045;k1.rotation.z=.45;k2.position.x=.045;k2.rotation.z=-.45;bow.add(k1,k2,kc);
-      bow.position.set(.11,.2,-.06);bow.rotation.set(0,.6,-.4);hd.add(bow)}}
-  if(look.spiky&&!look.hat&&!NP){const hm2=M(look.hair);for(let i=0;i<5;i++){const c=new T.Mesh(new T.ConeGeometry(.05,.13,5),hm2);const a=(i-2)*.32;c.position.set(Math.sin(a)*.09,.22,Math.cos(a)*.03-.02);c.rotation.set(-.5,0,-a*.9);hd.add(c)}}
-  if(look.blush){const bm=M(0xff8fa3);for(const sx of[-1,1]){const b=mk(.04,.02,.01,bm);b.position.set(sx*.085,.05,.142);hd.add(b)}}
+      bow.position.set(.11,.2,-.06);bow.rotation.set(0,.6,-.4);head.add(bow)}}
+  if(look.spiky&&!look.hat){const hm2=M(look.hair);for(let i=0;i<5;i++){const c=new T.Mesh(new T.ConeGeometry(.05,.13,5),hm2);const a=(i-2)*.32;c.position.set(Math.sin(a)*.09,.22,Math.cos(a)*.03-.02);c.rotation.set(-.5,0,-a*.9);head.add(c)}}
+  if(look.blush){const bm=M(0xff8fa3);for(const sx of[-1,1]){const b=mk(.04,.02,.01,bm);b.position.set(sx*.085,.05,.142);head.add(b)}}
   if(look.heartTee){const hm2=M(0xe11d48);const hs=new T.Shape();hs.moveTo(0,-.07);hs.bezierCurveTo(-.1,0,-.06,.07,0,.03);hs.bezierCurveTo(.06,.07,.1,0,0,-.07);
-    const ht=new T.Mesh(new T.ShapeGeometry(hs),hm2);ht.position.set(0,NP?.24:.4,NP?.165:.128);torso.parent.add(ht)}
-  if(!look.mustache&&!NP){const mo=mk(.05,.012,.01,M(0x5a2a1a));mo.position.set(0,.025,.135);hd.add(mo)}
-  if(look.band){const b=new T.Mesh(new T.CylinderGeometry(.148,.148,.04,12),M(look.band));b.position.y=.13;hd.add(b)}
+    const ht=new T.Mesh(new T.ShapeGeometry(hs),hm2);ht.position.set(0,.4,.128);torso.parent.add(ht)}
+  if(!look.mustache){const mo=mk(.05,.012,.01,M(0x5a2a1a));mo.position.set(0,.025,.135);head.add(mo)}
+  if(look.band){const b=new T.Mesh(new T.CylinderGeometry(.148,.148,.04,12),M(look.band));b.position.y=.13;head.add(b)}
   const eyeM=M(0x111111);
-  if(!NP){const e1=mk(.03,.03,.02,eyeM),e2=e1.clone();e1.position.set(-.05,.1,.13);e2.position.set(.05,.1,.13);hd.add(e1,e2)}
-  if(look.glasses){const gl=mk(.22,.05,.02,M(0x111111));gl.position.set(0,.1,.14);hd.add(gl)}
-  if(look.mustache){const mu=mk(.12,.03,.03,M(0x2a1a10));mu.position.set(0,.03,.135);hd.add(mu)}
+  const e1=mk(.03,.03,.02,eyeM),e2=e1.clone();e1.position.set(-.05,.1,.13);e2.position.set(.05,.1,.13);head.add(e1,e2);
+  if(look.glasses){const gl=mk(.22,.05,.02,M(0x111111));gl.position.set(0,.1,.14);head.add(gl)}
+  if(look.mustache){const mu=mk(.12,.03,.03,M(0x2a1a10));mu.position.set(0,.03,.135);head.add(mu)}
   const limb=(x,y,upLen,lowLen,w,upM,lowM,isLeg)=>{
     const j=new T.Group();j.position.set(x,y,0);body.add(j);
     const u=mk(w,upLen,w,upM);u.position.y=-upLen/2;j.add(u);
@@ -837,13 +794,12 @@ function makePerson(look,s=1){
     return{j,k};
   };
   const armUp=look.tank?skin:shirt;
-  const armL=NP?NP.armL:limb(-.28,.6,.3,.28,.1,armUp,skin,false),armR=NP?NP.armR:limb(.28,.6,.3,.28,.1,armUp,skin,false);
-  const legL=NP?NP.legL:limb(-.11,-.04,.44,.44,.15,pants,look.shorts?skin:pants,true),legR=NP?NP.legR:limb(.11,-.04,.44,.44,.15,pants,look.shorts?skin:pants,true);
-  const phone=mk(.08,.14,.02,M(0x111111));phone.position.set(0,NP?-.27:-.36,NP?.07:.05);armR.k.add(phone);phone.visible=false;
+  const armL=limb(-.28,.6,.3,.28,.1,armUp,skin,false),armR=limb(.28,.6,.3,.28,.1,armUp,skin,false);
+  const legL=limb(-.11,-.04,.44,.44,.15,pants,look.shorts?skin:pants,true),legR=limb(.11,-.04,.44,.44,.15,pants,look.shorts?skin:pants,true);
+  const phone=mk(.08,.14,.02,M(0x111111));phone.position.set(0,-.36,.05);armR.k.add(phone);phone.visible=false;
   const sh=new T.Mesh(new T.PlaneGeometry(.9,.9),shadowMat);sh.rotation.x=-Math.PI/2;sh.renderOrder=1;
   root.scale.setScalar(s);
-  if(NP&&hatG){hatG.position.set(0,NP.hairOn?.06:-.02,-.01);hatG.scale.setScalar(NP.hairOn?.86:.8)}
-  return{root,body,head,armL,armR,legL,legR,mats,phone,shadow:sh,s,flash:0,hat:hatG,npc:!!NP};
+  return{root,body,head,armL,armR,legL,legR,mats,phone,shadow:sh,s,flash:0,hat:hatG};
 }
 function setFlash(m,on){if(m.flashOn===on)return;m.flashOn=on;for(const mt of m.mats)mt.emissive.setHex(on?0xffffff:0x000000)}
 // pose: a = forward swing (rad). joints rotate about x; positive forward = negative x rotation
@@ -905,7 +861,7 @@ function pose(m,name,t,k=0){
     case 'bow':B.rotation.x=.75;sw(aL,.15,0);sw(aR,.15,0);aL.j.rotation.z=.12;aR.j.rotation.z=-.12;m.head.rotation.x=.2;break;
     case 'cry':sw(aL,2.2,2.3);sw(aR,2.2,2.3);aL.j.rotation.z=.35;aR.j.rotation.z=-.35;m.head.rotation.x=.35+S(t*18)*.06;B.position.y=.95+Math.abs(S(t*16))*.03;B.rotation.x=.12;break;
     case 'boo':sw(aL,2.1,1.9);sw(aR,2.1,1.9);aL.j.rotation.z=.25;aR.j.rotation.z=-.25;m.head.rotation.y=S(t*12)*.35;break;
-    case 'loveF':if(m.npc){sw(aL,.45,1.55);sw(aR,.45,1.55);aL.j.rotation.z=.45;aR.j.rotation.z=-.45}else{sw(aL,.75,1.7);sw(aR,.75,1.7);aL.j.rotation.z=.7;aR.j.rotation.z=-.7}m.head.rotation.z=.18;m.head.rotation.x=-.08;B.rotation.z=.05;break;
+    case 'loveF':sw(aL,.75,1.7);sw(aR,.75,1.7);aL.j.rotation.z=.7;aR.j.rotation.z=-.7;m.head.rotation.z=.18;m.head.rotation.x=-.08;B.rotation.z=.05;break;
     case 'loveM':sw(aL,1.4,0);aL.j.rotation.z=-1.3;sw(aR,.15,.2);m.head.rotation.x=.1;m.head.rotation.y=.35;m.head.rotation.z=-.18;B.rotation.x=.06;B.rotation.z=-.08;break;
     case 'film':sw(aR,1.7,.5);sw(aL,1.5,.7);aL.j.rotation.z=.3;m.head.rotation.x=.05;break;
     case 'hold':{sw(aL,1.35,.15);sw(aR,1.35,.15);aL.j.rotation.z=.15;aR.j.rotation.z=-.15;B.rotation.x=-.12;
@@ -1055,11 +1011,11 @@ const ONO={punch:['크림프 펀치!','핀치 잽!','언더클링 어퍼!','사�
 let S=null,best=loadBest(),running=false,viewMode='3rd';
 const v3=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 
-function newGame(){useHero=!!HERO;
+function newGame(){
   cv.classList.remove('dead');{const d=document.getElementById('deathTxt');d.hidden=true;d.classList.remove('on')}
   if(S)disposeGame();
   if(!gymGroup){gymGroup=buildGym();scene.add(gymGroup)}
-  /* 내 캐릭터는 살짝 크게: 화면에서 타격이 더 묵직하게 보이도록 */ const pm=useHero?makeHero(1.18):makePerson(LOOKS.player,1.18);scene.add(pm.root);scene.add(pm.shadow);
+  /* 내 캐릭터는 살짝 크게: 화면에서 타격이 더 묵직하게 보이도록 */ const pm=makePerson(LOOKS.player,1.18);scene.add(pm.root);scene.add(pm.shadow);
   S={t:0,score:0,wave:0,warn:0,mental:100,queue:[],spawnT:0,waveT:.8,clearT:0,
     villains:[],objs:[],clouds:[],lockerUsed:[false,false,false],
     shake:0,stop:0,flash:0,slow:1,slowT:0,fovKick:0,koCam:null,combo:0,comboT:0,maxCombo:0,kos:0,over:false,camFocus:null,
@@ -1813,7 +1769,7 @@ function updateVillain(v,dt){
       if(v.pos.y<=0){v.pos.y=0;v.vel.set(0,0,0);v.spin=0;v.m.root.quaternion.identity();v.reformPh='lie';v.t=0;puff(v.pos.clone().setY(.2),8,0xbfe6ff,2,.1)}}
     else if(v.reformPh==='lie'){if(v.t>.6){v.reformPh='bow';v.t=0;faceTo(v,p.pos.x,p.pos.z);
       say(v,v.type==='boss'?(v.variant==='stink'?'할머니 가루... 꼭꼭 뿌릴게요...':v.variant==='close'?'다음엔... 마감 30분 전에 나갈게요...':'사실... 저 시작한 지 3개월 됐어요...'):pick(REFORM_LINES),2);sfx('ding');
-      if(!v.halo){const h=new T.Mesh(new T.TorusGeometry(.17,.03,6,18),new T.MeshBasicMaterial({color:0xffe066}));h.rotation.x=Math.PI/2;h.position.y=v.m.npc?.5:.42;v.m.head.add(h);v.halo=h}
+      if(!v.halo){const h=new T.Mesh(new T.TorusGeometry(.17,.03,6,18),new T.MeshBasicMaterial({color:0xffe066}));h.rotation.x=Math.PI/2;h.position.y=.42;v.m.head.add(h);v.halo=h}
       puff(headPos(v,.2),12,0xffe066,1.5,.07)}}
     else if(v.reformPh==='bow'){faceTo(v,p.pos.x,p.pos.z,dt);if(v.t>1.6){v.reformPh='leave';v.t=0;const pr=REFORM_PROMISE[v.type];if(pr)say(v,pr,2)}}
     else{walkTo(v,RX1+.6,(DOOR.z0+DOOR.z1)/2,4.6,dt);if(v.pos.x>=RX1-.1||v.t>8)v.state='gone'}
@@ -2851,7 +2807,7 @@ document.getElementById('continueBtn').addEventListener('click',()=>{const d=loa
   (f=>f())(()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4});
     banner('💾 이어하기',`WAVE ${d.wave}부터 다시 참교육`,2,'#46d18c')})});
 refreshContinue();refreshDex();
-heroReady.then(()=>setTimeout(startDemo,300));
+setTimeout(startDemo,600);
 
 document.getElementById('dexBtn').addEventListener('click',openDex);
 document.getElementById('dexClose').addEventListener('click',()=>{document.getElementById('dexUI').hidden=true;document.getElementById('title').style.visibility=''});
@@ -2890,7 +2846,7 @@ requestAnimationFrame(frame);
 // 타이틀 화면: 처음 누르는 순간 잔잔한 음악 (브라우저는 터치 전 소리를 막음)
 function titleMusic(){if(BGM.iv||document.getElementById('title').hidden)return;initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();bgmStart('title')}
 addEventListener('pointerdown',titleMusic,true);addEventListener('keydown',titleMusic,true);
-window.__game={makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
+window.__game={get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
 })();
 </script>
 </body>
