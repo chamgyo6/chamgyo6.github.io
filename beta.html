@@ -893,8 +893,8 @@ function guardBase(m,t,sw,bob=1){const B=m.body,aL=m.armL,aR=m.armR,lL=m.legL,lR
   sw(aL,.42,2.25);aL.j.rotation.z=.3;aL.j.rotation.y=.75;sw(aR,.3,2.4);aR.j.rotation.z=-.3;aR.j.rotation.y=-.75}
 const lerpA=(a,b,e)=>a+(b-a)*e;
 const HPOSE={
-  stand(m,t,k,sw){guardBase(m,t,sw)},
-  walk(m,t,k,sw){guardBase(m,t,sw,.4);const p=t*11,L=m.legL,R=m.legR;sw(L,.38+Math.sin(p)*.32,0);L.k.rotation.x=.42+Math.max(0,-Math.sin(p))*.5;sw(R,-.28-Math.sin(p)*.32,0);R.k.rotation.x=.5+Math.max(0,Math.sin(p))*.5;m.body.position.y=.89+Math.abs(Math.cos(p))*.03},
+  stand(m,t,k,sw){/* 평소: 힘 뺀 자연스러운 자세 + 숨쉬기 */const B=m.body,br=Math.sin(t*2.2);B.position.y=.95+br*.006;B.rotation.x=.02;m.head.rotation.x=-.03+br*.01;
+    sw(m.armL,.06+br*.02,.32);sw(m.armR,.08-br*.02,.36);m.armL.j.rotation.z=-.04;m.armR.j.rotation.z=.04;m.legL.j.rotation.z=-.05;m.legR.j.rotation.z=.05;m.legL.k.rotation.x=.06;m.legR.k.rotation.x=.06},
   jab(m,t,k,sw){guardBase(m,t,sw,0);const e=hsnap(k,.14,.5),B=m.body;B.rotation.y=.32+.28*e;B.position.y=.89-.03*e;m.head.rotation.y=-.3-.2*e;
     sw(m.armL,lerpA(.42,1.62,e),lerpA(2.25,0,e));m.armL.j.rotation.z=lerpA(.3,.12,e);m.armL.j.rotation.y=.75*(1-e);sw(m.legL,.38+.2*e,0)},
   punch(m,t,k,sw){guardBase(m,t,sw,0);const e=hsnap(k,.16,.55),B=m.body;B.rotation.y=lerpA(.32,-.85,e);B.rotation.x=.08+.14*e;B.position.y=.89-.06*e;m.head.rotation.y=lerpA(-.3,.7,e);
