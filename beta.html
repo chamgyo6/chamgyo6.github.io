@@ -886,9 +886,9 @@ function pose(m,name,t,k=0){
     case 'air':sw(lL,.5,0);lL.k.rotation.x=1;sw(lR,-.2,0);lR.k.rotation.x=.5;aL.j.rotation.z=-2.4;aR.j.rotation.z=2.4;break;
     case 'climb':{const mv=m.moving?S(t*7):0;sw(aL,2.8+mv*.25,-.2);sw(aR,2.8-mv*.25,-.2);aL.j.rotation.z=-.35;aR.j.rotation.z=.35;
       sw(lL,.6+mv*.3,0);lL.k.rotation.x=1.2;sw(lR,.6-mv*.3,0);lR.k.rotation.x=1.2;lL.j.rotation.z=-.5;lR.j.rotation.z=.5;B.rotation.x=-.08;break}
-    case 'sit':B.position.y=.28;sw(lL,1.45,0);lL.k.rotation.x=1.9;sw(lR,1.4,0);lR.k.rotation.x=1.95;lL.j.rotation.z=-.25;lR.j.rotation.z=.25;
+    case 'sit':B.position.y=m.npc||m.hero?.25:.18;B.rotation.x=-.12;sw(lL,2.3,0);lL.k.rotation.x=1.6;sw(lR,2.25,0);lR.k.rotation.x=1.55;lL.j.rotation.z=-.25;lR.j.rotation.z=.25;
       sw(aR,.7,1.4);sw(aL,.6,1.2);m.head.rotation.x=.45;break;
-    case 'despair':B.position.y=.28;sw(lL,1.45,0);lL.k.rotation.x=1.9;sw(lR,1.4,0);lR.k.rotation.x=1.95;sw(aL,2.6,2.0);sw(aR,2.6,2.0);aL.j.rotation.z=-.5;aR.j.rotation.z=.5;
+    case 'despair':B.position.y=m.npc||m.hero?.25:.18;B.rotation.x=-.12;sw(lL,2.3,0);lL.k.rotation.x=1.6;sw(lR,2.25,0);lR.k.rotation.x=1.55;sw(aL,2.6,2.0);sw(aR,2.6,2.0);aL.j.rotation.z=-.5;aR.j.rotation.z=.5;
       m.head.rotation.x=.75;B.rotation.x=.25;break;
     case 'hurt':B.rotation.x=-.3;aL.j.rotation.z=-2.4;aR.j.rotation.z=2.4;sw(lL,.3,0);sw(lR,-.3,0);m.head.rotation.x=-.4;break;
     case 'fly':{const p=t*22;aL.j.rotation.z=-2.2+S(p)*.6;aR.j.rotation.z=2.2+C(p)*.6;sw(lL,.6+S(p)*.6,0);sw(lR,-.4+C(p)*.6,0);lL.k.rotation.x=.6;break}
@@ -901,7 +901,7 @@ function pose(m,name,t,k=0){
     case 'tele':B.position.y=.85;B.rotation.x=.35;sw(aL,-.9,0);sw(aR,-.9,0);sw(lL,.5,0);lL.k.rotation.x=.7;sw(lR,-.4,0);break;
     case 'dash':{const p=t*20;B.rotation.x=.5;sw(aL,1.1,0);sw(aR,1.1,0);sw(lL,S(p)*.9,0);lL.k.rotation.x=.6;sw(lR,-S(p)*.9,0);lR.k.rotation.x=.6;break}
     case 'cheer':{const w=S(t*14);B.position.y=.95+Math.abs(S(t*9))*.16;sw(aL,2.95,0);sw(aR,2.95,0);aL.j.rotation.z=-.45-w*.25;aR.j.rotation.z=.45+w*.25;m.head.rotation.x=-.25;break}
-    case 'cheerSit':{const w=S(t*14);B.position.y=.28;sw(lL,1.45,0);lL.k.rotation.x=1.9;sw(lR,1.4,0);lR.k.rotation.x=1.95;sw(aL,2.95,0);sw(aR,2.95,0);aL.j.rotation.z=-.4-w*.25;aR.j.rotation.z=.4+w*.25;m.head.rotation.x=-.25;break}
+    case 'cheerSit':{const w=S(t*14);B.position.y=m.npc||m.hero?.25:.18;B.rotation.x=-.12;sw(lL,2.3,0);lL.k.rotation.x=1.6;sw(lR,2.25,0);lR.k.rotation.x=1.55;sw(aL,2.95,0);sw(aR,2.95,0);aL.j.rotation.z=-.4-w*.25;aR.j.rotation.z=.4+w*.25;m.head.rotation.x=-.25;break}
     case 'bow':B.rotation.x=.75;sw(aL,.15,0);sw(aR,.15,0);aL.j.rotation.z=.12;aR.j.rotation.z=-.12;m.head.rotation.x=.2;break;
     case 'cry':sw(aL,2.2,2.3);sw(aR,2.2,2.3);aL.j.rotation.z=.35;aR.j.rotation.z=-.35;m.head.rotation.x=.35+S(t*18)*.06;B.position.y=.95+Math.abs(S(t*16))*.03;B.rotation.x=.12;break;
     case 'boo':sw(aL,2.1,1.9);sw(aR,2.1,1.9);aL.j.rotation.z=.25;aR.j.rotation.z=-.25;m.head.rotation.y=S(t*12)*.35;break;
