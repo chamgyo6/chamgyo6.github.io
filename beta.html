@@ -784,9 +784,11 @@ const outlined=(ge,mat,o=OUTL)=>{const m=new T.Mesh(ge,mat);m.add(new T.Mesh(ge,
 function makeHero(s){
   const D=HP||HERO;let mat,mats;
   if(HP){/* 텍스처에 명암이 이미 그려져 있어 조명은 살짝만: 대부분 자체 발광(emissiveMap) */
-    mat=new T.MeshLambertMaterial({map:HP.tex,color:0x3c3c3c,emissiveMap:HP.tex,emissive:0xd8d8d8,side:T.DoubleSide});
+    mat=new T.MeshLambertMaterial({map:HP.tex,color:0x3c3c3c,emissiveMap:HP.tex,emissive:0xd8d8d8});
     mats=[{emissive:{setHex:v=>mat.color.setHex(v?0xffffff:0x3c3c3c)}}]}
-  else{mat=toonMat();mats=[mat]}const ms=n=>outlined(D.g[n],mat);
+  else{mat=toonMat();mats=[mat]}
+  /* 텍스처에 외곽선이 이미 그려져 있어 겹 외곽선은 빼고 그림 그대로 */
+  const ms=HP?(n=>new T.Mesh(D.g[n],mat)):(n=>outlined(D.g[n],mat));
   const root=new T.Group(),body=new T.Group();root.add(body);body.position.y=.95;body.add(ms('body'));
   const head=new T.Group();head.position.fromArray(D.j.head);body.add(head);head.add(ms('head'));
   const {armL,armR,legL,legR}=heroLimbs(body,ms,'',D.j);
