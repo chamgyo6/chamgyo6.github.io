@@ -798,7 +798,7 @@ function makeHeroSkin(s,mat,mats){
   const phone=new T.Group();B.armRk.add(phone);phone.visible=false;
   const sh=new T.Mesh(new T.PlaneGeometry(.9,.9),shadowMat);sh.rotation.x=-Math.PI/2;sh.renderOrder=1;
   root.scale.setScalar(s);
-  return{tiltA,root,body,head:B.head,armL:{j:B.armLj,k:B.armLk},armR:{j:B.armRj,k:B.armRk},legL:{j:B.legLj,k:B.legLk},legR:{j:B.legRj,k:B.legRk},mats,phone,shadow:sh,s,flash:0,hat:null,hero:1};
+  return{bones:list,tiltA,root,body,head:B.head,armL:{j:B.armLj,k:B.armLk},armR:{j:B.armRj,k:B.armRk},legL:{j:B.legLj,k:B.legLk},legR:{j:B.legRj,k:B.legRk},mats,phone,shadow:sh,s,flash:0,hat:null,hero:1};
 }
 function makeHero(s){
   const D=HP||HERO;let mat,mats;
@@ -1747,7 +1747,7 @@ function updatePlayer(dt){
   if(input.atkP&&p.hurtT<=0){
     if(p.state==='air'&&!p.dive&&!p.diveUsed&&p.atkT<=0){p.diveUsed=true;autoAim(p);const f=faceVec(p.head);p.dive=true;p.diveT=0;p.atkKind='dive';const ds=Math.hypot(p.vel.x,p.vel.z)>6?11:9;p.vel.x=f.x*ds;p.vel.z=f.z*ds;p.vel.y=Math.min(p.vel.y,-5);p.hitSet=new Set();sfx('whoosh')}
     else if(p.state!=='air'&&p.atkT<=.06){
-      const tg=autoAim(p);if(tg&&p.state==='ground'&&!p.held){const d=xzDist(tg.pos,p.pos);if(d>1.05){p.lungeT=.12;p.lungeV=v3(tg.pos.x-p.pos.x,0,tg.pos.z-p.pos.z).normalize().multiplyScalar(Math.min(11,(d-.95)/.12))}}
+      const hz=p.m&&p.m.hero,tg=hz?(getTarget(p,4.8)?(()=>{const t=getTarget(p,4.8);p.head=Math.atan2(t.pos.x-p.pos.x,t.pos.z-p.pos.z);return t})():autoAim(p)):autoAim(p);if(tg&&p.state==='ground'&&!p.held){const d=xzDist(tg.pos,p.pos);if(d>1.05){const lt=hz?.075:.12;p.lungeT=lt;p.lungeV=v3(tg.pos.x-p.pos.x,0,tg.pos.z-p.pos.z).normalize().multiplyScalar(Math.min(hz?60:11,(d-.95)/lt));if(hz&&d>1.6){p.blinkT=lt;sfx('whoosh');S.speedT=Math.max(S.speedT||0,.12)}}}if(hz)spawnGhost(p.m,.55)
       if(p.state==='climb'){p.mv=null;p.cstep=p.comboWin>0?(p.cstep+1)%3:0;p.atkKind=p.cstep===1?'kick':'punch';p.atkDur=p.atkT=p.atkKind==='kick'?.27:.16}
       else{p.cstep=p.comboWin>0?(p.cstep+1)%MOVES.length:0;p.mv=MOVES[p.cstep];p.hitIdx=-1;p.atkKind=p.mv.w[0][2];p.atkDur=p.atkT=p.mv.dur}
       p.comboWin=.6;p.hitSet=new Set();sfx('whoosh');
@@ -1760,7 +1760,7 @@ function updatePlayer(dt){
     p.running=(input.run||isTouch&&mi.m>.96)&&!p.held;
     const spd=(p.running?9:6.2)*(1+.15*pk('feet'))*(p.held?.75:1)*(p.fireT>0?1.15:1)*(p.atkT>0?.25:1);
     p.vel.x=dx*spd;p.vel.z=dz*spd;p.moving=mi.m>.1&&p.hurtT<=0;
-    if(p.lungeT>0){p.lungeT-=dt;p.vel.x=p.lungeV.x;p.vel.z=p.lungeV.z}
+    if(p.lungeT>0){p.lungeT-=dt;p.vel.x=p.lungeV.x;p.vel.z=p.lungeV.z;if(p.blinkT>0){p.blinkT-=dt;spawnGhost(p.m,.7)}}
     if(p.moving&&p.atkT<=0){const h=Math.atan2(dx,dz);p.head+=angDiff(p.head,h)*Math.min(1,dt*14)}
     if(input.jumpP&&p.hurtT<=0&&!p.held){p.vel.y=8.4;p.state='air';p.peakY=0;p.atkT=0;sfx('jump');puff(p.pos,4,0xf4f1ea,1.2,.07)}
     else if(p.held){if(input.actP)throwHeld(p)}
@@ -2885,6 +2885,14 @@ const PERF={acc:0,n:0,step:0};
 function perfWatch(raw){if(!S||S.demo||!running||document.hidden||raw>250)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<3000)return;
   const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;if(avg<28||PERF.step>=2)return;PERF.step++;
   if(PERF.step===1){if(typeof OUTLN!=='undefined')OUTLN.visible=false}else{renderer.setPixelRatio(1);resize()}}
+/* 닌자 잔상: 주인공 복제본 몇 개를 반투명으로 남겨 '사삭' 순간이동 느낌 */
+const GH=[];let ghMat=null;
+function spawnGhost(m,op=.5){if(!m||!m.bones||!HP)return;if(!ghMat)ghMat=new T.MeshBasicMaterial({map:HP.tex,color:0x8fd8ff,transparent:true,opacity:.5,depthWrite:false});
+  let g=GH.find(x=>x.life<=0);if(!g){if(GH.length>=6)g=GH.reduce((a,b)=>a.life<b.life?a:b);else{const mt=ghMat.clone();const gm=makeHeroSkin(1,mt,[]);scene.add(gm.root);g={m:gm,mt,life:0};GH.push(g)}}
+  g.m.root.position.copy(m.root.position);g.m.root.quaternion.copy(m.root.quaternion);g.m.root.scale.copy(m.root.scale);
+  m.bones.forEach((b,i)=>{g.m.bones[i].position.copy(b.position);g.m.bones[i].quaternion.copy(b.quaternion)});
+  g.m.root.visible=true;g.life=g.max=.28;g.op=op;g.mt.opacity=op}
+function updGhosts(rdt){for(const g of GH){if(g.life<=0)continue;g.life-=rdt;const u=Math.max(0,g.life/g.max);g.mt.opacity=g.op*u;if(g.life<=0)g.m.root.visible=false}}
 /* 주먹·발 잔상: 공격 중 빠르게 움직이는 손발 끝에 흰 궤적 */
 const TRAIL=(()=>{const N=9,L=[];const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
   for(let i=0;i<4;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*2*3),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(N*2*3),3));
@@ -2907,7 +2915,7 @@ function updTrails(dt){const p=S&&S.p;const on=p&&p.m&&p.m.hero&&!S.demo&&(p.atk
 function frame(now){
   perfWatch(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;
   if(running)update(dt);
-  if(S){if(running){syncScene();if(S.p&&S.p.m){S.p.m.root.updateMatrixWorld(true);updTrails(dt)}}updFX(Math.min(.05,dt));updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
+  if(S){if(running){syncScene();if(S.p&&S.p.m){S.p.m.root.updateMatrixWorld(true);updTrails(dt)}}updFX(Math.min(.05,dt));updGhosts(Math.min(.05,dt));updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
   updSnow(Math.min(.05,dt),now);
   renderer.render(scene,camera);
   if(hlReq&&S&&running){hlReq.delay-=dt;if(hlReq.delay<=0)grabHighlight()}
