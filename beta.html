@@ -760,11 +760,15 @@ let HERO=null,useHero=false;
 let HP=null;
 const hpReady=new Promise(res=>{setTimeout(res,4000);
  try{fetch('hero_p.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={};
-  for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),U=new Uint16Array(b.slice(o,o+=p.v*4));
+  if(h.skin){const nv=h.v,P=new Int16Array(b.slice(o,o+=nv*6)),I=new Uint16Array(b.slice(o,o+=h.i*2)),N=new Int8Array(b.slice(o,o+=nv*3)),U=new Uint16Array(b.slice(o,o+=nv*4)),SI=new Uint8Array(b.slice(o,o+=nv*4)),SW=new Uint8Array(b.slice(o,o+=nv*4));
+    const pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/32767*2;
+    const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(pos,3));ge.setIndex(new T.BufferAttribute(I,1));ge.setAttribute('normal',new T.BufferAttribute(N,3,true));ge.setAttribute('uv',new T.BufferAttribute(U,2,true));
+    ge.setAttribute('skinIndex',new T.BufferAttribute(SI,4));ge.setAttribute('skinWeight',new T.BufferAttribute(SW,4,true));g.skin=ge}
+  else for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),U=new Uint16Array(b.slice(o,o+=p.v*4));
     const pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/32767;
     const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(pos,3));ge.setIndex(new T.BufferAttribute(I,1));ge.setAttribute('normal',new T.BufferAttribute(N,3,true));ge.setAttribute('uv',new T.BufferAttribute(U,2,true));g[p.n]=ge}
   const img=new Image(),url=URL.createObjectURL(new Blob([new Uint8Array(b,o,h.tex)],{type:'image/jpeg'}));
-  img.onload=()=>{const t=new T.Texture(img);t.flipY=false;t.needsUpdate=true;HP={g,j:h.j,tex:t};URL.revokeObjectURL(url);res()};img.onerror=()=>res();img.src=url}).catch(()=>res())}catch(e){res()}});
+  img.onload=()=>{const t=new T.Texture(img);t.flipY=false;t.needsUpdate=true;HP={g,j:h.j,tex:t,bones:h.bones,tilt:h.tilt};URL.revokeObjectURL(url);res()};img.onerror=()=>res();img.src=url}).catch(()=>res())}catch(e){res()}});
 const heroReady=new Promise(res=>{setTimeout(res,4000);
  try{fetch('hero.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={},lab={},col={};
   for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),C=new Uint8Array(b.slice(o,o+=p.v*3));
@@ -781,12 +785,27 @@ const toonMat=()=>new T.MeshToonMaterial({vertexColors:true,side:T.DoubleSide,gr
 function heroLimbs(body,ms,pre,JJ=HERO.j){const limb=n=>{const j=new T.Group();j.position.fromArray(JJ[n]);body.add(j);j.add(ms(pre+n+'U'));const k=new T.Group();k.position.fromArray(JJ[n+'K']);j.add(k);k.add(ms(pre+n+'D'));return{j,k}};
   return{armL:limb('armL'),armR:limb('armR'),legL:limb('legL'),legR:limb('legR')}}
 const outlined=(ge,mat,o=OUTL)=>{const m=new T.Mesh(ge,mat);m.add(new T.Mesh(ge,o));return m};
+/* 스키닝 주인공: 관절 주변 피부가 늘어나며 따라와 굽혀도 몸이 안 찢어짐 */
+function makeHeroSkin(s,mat,mats){
+  const B={};const mk=(n,par)=>{const bo=new T.Bone();const d=HP.bones.find(x=>x.n===n);bo.position.fromArray(d.p);(par?B[par]:null)&&B[par].add(bo);B[n]=bo;return bo};
+  const root=new T.Group();const body=mk('body');root.add(body);mk('head','body');
+  for(const a of['armL','armR']){mk(a+'j','body');mk(a+'a',a+'j');mk(a+'k',a+'a')}
+  for(const l of['legL','legR']){mk(l+'j','body');mk(l+'k',l+'j')}
+  const list=HP.bones.map(d=>B[d.n]);root.updateMatrixWorld(true);
+  const sk=new T.Skeleton(list);const mesh=new T.SkinnedMesh(HP.g.skin,mat);mesh.frustumCulled=false;root.add(mesh);mesh.bind(sk);
+  B.armLa.rotation.z=HP.tilt.armL;B.armRa.rotation.z=HP.tilt.armR;
+  const phone=new T.Group();B.armRk.add(phone);phone.visible=false;
+  const sh=new T.Mesh(new T.PlaneGeometry(.9,.9),shadowMat);sh.rotation.x=-Math.PI/2;sh.renderOrder=1;
+  root.scale.setScalar(s);
+  return{root,body,head:B.head,armL:{j:B.armLj,k:B.armLk},armR:{j:B.armRj,k:B.armRk},legL:{j:B.legLj,k:B.legLk},legR:{j:B.legRj,k:B.legRk},mats,phone,shadow:sh,s,flash:0,hat:null,hero:1};
+}
 function makeHero(s){
   const D=HP||HERO;let mat,mats;
   if(HP){/* 텍스처에 명암이 이미 그려져 있어 조명은 살짝만: 대부분 자체 발광(emissiveMap) */
     mat=new T.MeshLambertMaterial({map:HP.tex,color:0x3c3c3c,emissiveMap:HP.tex,emissive:0xd8d8d8});
     mats=[{emissive:{setHex:v=>mat.color.setHex(v?0xffffff:0x3c3c3c)}}]}
   else{mat=toonMat();mats=[mat]}
+  if(HP&&HP.g.skin)return makeHeroSkin(s,mat,mats);
   /* 텍스처에 외곽선이 이미 그려져 있어 겹 외곽선은 빼고 그림 그대로 */
   const ms=HP?(n=>new T.Mesh(D.g[n],mat)):(n=>outlined(D.g[n],mat));
   const root=new T.Group(),body=new T.Group();root.add(body);body.position.y=.95;body.add(ms('body'));
