@@ -756,6 +756,15 @@ const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=
 const shadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false});
 /* 새 캐릭터 모델(hero.bin): 같은 주소의 데이터 파일. 못 읽으면 기존 상자 캐릭터로 진행 */
 let HERO=null,useHero=false;
+/* 주인공 전용 모델(hero_p.bin: 텍스처 포함). 못 읽으면 hero.bin 주인공으로 */
+let HP=null;
+const hpReady=new Promise(res=>{setTimeout(res,4000);
+ try{fetch('hero_p.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={};
+  for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),U=new Uint16Array(b.slice(o,o+=p.v*4));
+    const pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/32767;
+    const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(pos,3));ge.setIndex(new T.BufferAttribute(I,1));ge.setAttribute('normal',new T.BufferAttribute(N,3,true));ge.setAttribute('uv',new T.BufferAttribute(U,2,true));g[p.n]=ge}
+  const img=new Image(),url=URL.createObjectURL(new Blob([new Uint8Array(b,o,h.tex)],{type:'image/jpeg'}));
+  img.onload=()=>{const t=new T.Texture(img);t.flipY=false;t.needsUpdate=true;HP={g,j:h.j,tex:t};URL.revokeObjectURL(url);res()};img.onerror=()=>res();img.src=url}).catch(()=>res())}catch(e){res()}});
 const heroReady=new Promise(res=>{setTimeout(res,4000);
  try{fetch('hero.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={},lab={},col={};
   for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),C=new Uint8Array(b.slice(o,o+=p.v*3));
@@ -769,14 +778,18 @@ const TOON=(()=>{const d=new Uint8Array([100,96,118,255,165,160,176,255,228,226,
 const OUTL=new T.MeshBasicMaterial({color:0x1a1420,side:T.BackSide});OUTL.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.017;')};
 const OUTLN=OUTL.clone();OUTLN.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.009;')};
 const toonMat=()=>new T.MeshToonMaterial({vertexColors:true,side:T.DoubleSide,gradientMap:TOON});
-function heroLimbs(body,ms,pre){const limb=n=>{const j=new T.Group();j.position.fromArray(HERO.j[n]);body.add(j);j.add(ms(pre+n+'U'));const k=new T.Group();k.position.fromArray(HERO.j[n+'K']);j.add(k);k.add(ms(pre+n+'D'));return{j,k}};
+function heroLimbs(body,ms,pre,JJ=HERO.j){const limb=n=>{const j=new T.Group();j.position.fromArray(JJ[n]);body.add(j);j.add(ms(pre+n+'U'));const k=new T.Group();k.position.fromArray(JJ[n+'K']);j.add(k);k.add(ms(pre+n+'D'));return{j,k}};
   return{armL:limb('armL'),armR:limb('armR'),legL:limb('legL'),legR:limb('legR')}}
 const outlined=(ge,mat,o=OUTL)=>{const m=new T.Mesh(ge,mat);m.add(new T.Mesh(ge,o));return m};
 function makeHero(s){
-  const mat=toonMat(),mats=[mat];const ms=n=>outlined(HERO.g[n],mat);
+  const D=HP||HERO;let mat,mats;
+  if(HP){/* 텍스처에 명암이 이미 그려져 있어 조명은 살짝만: 대부분 자체 발광(emissiveMap) */
+    mat=new T.MeshLambertMaterial({map:HP.tex,color:0x3c3c3c,emissiveMap:HP.tex,emissive:0xd8d8d8,side:T.DoubleSide});
+    mats=[{emissive:{setHex:v=>mat.color.setHex(v?0xffffff:0x3c3c3c)}}]}
+  else{mat=toonMat();mats=[mat]}const ms=n=>outlined(D.g[n],mat);
   const root=new T.Group(),body=new T.Group();root.add(body);body.position.y=.95;body.add(ms('body'));
-  const head=new T.Group();head.position.fromArray(HERO.j.head);body.add(head);head.add(ms('head'));
-  const {armL,armR,legL,legR}=heroLimbs(body,ms,'');
+  const head=new T.Group();head.position.fromArray(D.j.head);body.add(head);head.add(ms('head'));
+  const {armL,armR,legL,legR}=heroLimbs(body,ms,'',D.j);
   const phone=new T.Group();armR.k.add(phone);phone.visible=false;
   const sh=new T.Mesh(new T.PlaneGeometry(.9,.9),shadowMat);sh.rotation.x=-Math.PI/2;sh.renderOrder=1;
   root.scale.setScalar(s);
@@ -2856,7 +2869,7 @@ document.getElementById('continueBtn').addEventListener('click',()=>{const d=loa
   (f=>f())(()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4});
     banner('💾 이어하기',`WAVE ${d.wave}부터 다시 참교육`,2,'#46d18c')})});
 refreshContinue();refreshDex();
-heroReady.then(()=>setTimeout(startDemo,300));
+Promise.all([heroReady,hpReady]).then(()=>setTimeout(startDemo,300));
 
 document.getElementById('dexBtn').addEventListener('click',openDex);
 document.getElementById('dexClose').addEventListener('click',()=>{document.getElementById('dexUI').hidden=true;document.getElementById('title').style.visibility=''});
@@ -2895,7 +2908,7 @@ requestAnimationFrame(frame);
 // 타이틀 화면: 처음 누르는 순간 잔잔한 음악 (브라우저는 터치 전 소리를 막음)
 function titleMusic(){if(BGM.iv||document.getElementById('title').hidden)return;initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();bgmStart('title')}
 addEventListener('pointerdown',titleMusic,true);addEventListener('keydown',titleMusic,true);
-window.__game={get PERF(){return PERF},makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
+window.__game={get PERF(){return PERF},makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get HP(){return HP},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
 })();
 </script>
 </body>
