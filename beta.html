@@ -1469,6 +1469,22 @@ function startWave(){
 // ================= combat =================
 const alive=v=>v.state!=='gone'&&v.state!=='down'&&v.state!=='despair'&&v.state!=='reform';
 function vHeight(v){return(v.sitting||v.state==='despair'?1.1:1.85)*v.s}
+/* 타격 이펙트: 별 모양 섬광 + 충격파 고리 (+ 강타 때 화면 번쩍 컷) */
+const burstTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.translate(128,128);
+  const sp=(n,r1,r2,col)=>{x.beginPath();for(let i=0;i<n*2;i++){const a=i/(n*2)*Math.PI*2+(i%2?0:.05),r=i%2?r2:r1*(.75+.25*Math.sin(i*7.3));x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fillStyle=col;x.fill()};
+  sp(12,126,46,'rgba(255,190,60,.95)');sp(12,96,36,'rgba(255,245,200,1)');const g=x.createRadialGradient(0,0,0,0,0,52);g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(0,0,52,0,7);x.fill();
+  const t=new T.CanvasTexture(c);return t})();
+const ringTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.strokeStyle='#fff';x.lineWidth=10;x.beginPath();x.arc(64,64,54,0,7);x.stroke();return new T.CanvasTexture(c)})();
+const FX=[];
+function impactFX(p,big,flashCut){
+  const mk=(tex,s0,s1,life,rot)=>{const m=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,rotation:rot}));m.position.copy(p);m.renderOrder=20;scene.add(m);FX.push({m,s0,s1,life,t:0})};
+  mk(burstTex,.4*big,1.7*big,.2,Math.random()*6.28);mk(ringTex,.3*big,2.6*big,.26,0);
+  if(flashCut){const el=document.getElementById('impactCut');if(el){el.classList.remove('on');void el.offsetWidth;el.classList.add('on')}S.speedT=Math.max(S.speedT||0,.22)}
+}
+function updFX(rdt){for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t+=rdt;const u=Math.min(1,f.t/f.life),e=1-Math.pow(1-u,3);f.m.scale.setScalar(f.s0+(f.s1-f.s0)*e);f.m.material.opacity=1-u*u;
+  if(u>=1){scene.remove(f.m);f.m.material.dispose();FX.splice(i,1)}}
+  /* 히트스톱 동안 맞은 빌런 부들부들 */
+  if(S&&S.stop>0&&S.hitV&&S.hitV.m){const r=S.hitV.m.root;r.position.x+=(Math.random()-.5)*.09;r.position.z+=(Math.random()-.5)*.09}}
 function hitVillain(v,kind,dir){
   if(!alive(v))return;
   if(v.type!=='locker'&&v.revealed)buzz(kind==='wave'?0:kind==='kick'||kind==='dive'?28:18);
@@ -1493,9 +1509,11 @@ function hitVillain(v,kind,dir){
   v.hp-=base*(fire?2:1);v.flash=.1;v.sqAt=S.t;v.lastKind=wasFly&&kind!=='domino'&&kind!=='slam'?'juggle':kind;v.sitting=false;
   bumpCombo();addScore(10*base*(1+Math.min(S.combo,20)*.1));if(kind!=='wave')addUlt(8);
   const hp=v.pos.clone();hp.y+=1.1*v.s;
-  S.stop=Math.max(S.stop,kind==='punch'?.05:kind==='slam'?.16:.09);
-  S.shake=Math.max(S.shake,kind==='punch'?.06:kind==='slam'?.3:.15);
-  S.fovKick=Math.max(S.fovKick,kind==='punch'?.15:kind==='slam'?1:.45);
+  const fin=!!(p.mv&&p.mv.w[p.hitIdx]&&p.mv.w[p.hitIdx][4])||kind==='dive'||v.hp-0<=0;
+  S.stop=Math.max(S.stop,kind==='punch'?(fin?.13:.085):kind==='slam'?.18:.13);
+  S.shake=Math.max(S.shake,kind==='punch'?.16:kind==='slam'?.4:.26);
+  S.fovKick=Math.max(S.fovKick,kind==='punch'?.55:kind==='slam'?1.2:.9);
+  S.hitV=v;impactFX(hp,kind==='punch'&&!fin?1:1.6,fin||kind!=='punch');
   puff(hp,kind==='punch'?6:12,0xf4f1ea,kind==='punch'?2:3.5,kind==='punch'?.08:.13);sparks(hp,kind==='punch'?5:10);
   pop(v3(hp.x,hp.y+.5,hp.z),HITNAME||pick(ONO[wasFly&&kind==='punch'?'kick':kind]||ONO.punch),kind==='punch'?30:kind==='slam'?54:42,kind==='slam'?'#ff3b30':'#ffd23f');
   sfx(kind==='punch'?'hit':kind==='slam'?'slam':'kick',1);
@@ -1507,7 +1525,7 @@ function hitVillain(v,kind,dir){
     v.state='fly';v.onWall=false;const sp=kind==='throw'?15*(1+.2*pk('grab')):kind==='shock'?4.5:kind==='wave'?9.5:8.5;
     v.vel.set(dir.x*sp*hk,(kind==='shock'?5:kind==='throw'?2.2:kind==='wave'?6.5:6)*hk,dir.z*sp*hk);if(wasFly)v.vel.y=7;
     setSpin(v,dir,rand(6,10)*hk);
-  }else{v.state='hurt';v.t=.32;v.vel.set(dir.x*2.4*hk,0,dir.z*2.4*hk)}
+  }else{v.state='hurt';v.t=.32;v.vel.set(dir.x*4.4*hk,0,dir.z*4.4*hk)}
 }
 function setSpin(v,dir,s){v.spinAxis.set(dir.z,0,-dir.x).normalize();if(v.spinAxis.lengthSq()<.1)v.spinAxis.set(1,0,0);v.spin=s}
 // KO된 빌런 머리 위에서 빙글빙글 도는 별
@@ -2864,7 +2882,7 @@ function updTrails(dt){const p=S&&S.p;const on=p&&p.m&&p.m.hero&&!S.demo&&(p.atk
 function frame(now){
   perfWatch(now-last);const dt=Math.min(.05,(now-last)/1000);last=now;
   if(running)update(dt);
-  if(S){if(running){syncScene();if(S.p&&S.p.m){S.p.m.root.updateMatrixWorld(true);updTrails(dt)}}updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
+  if(S){if(running){syncScene();if(S.p&&S.p.m){S.p.m.root.updateMatrixWorld(true);updTrails(dt)}}updFX(Math.min(.05,dt));updateCamera(dt)}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
   updSnow(Math.min(.05,dt),now);
   renderer.render(scene,camera);
   if(hlReq&&S&&running){hlReq.delay-=dt;if(hlReq.delay<=0)grabHighlight()}
@@ -2957,5 +2975,8 @@ addEventListener('pointerdown',titleMusic,true);addEventListener('keydown',title
 window.__game={heroTilt,TRAIL,get PERF(){return PERF},makeHero,makePerson,pose,LOOKS,get HERO(){return HERO},get HP(){return HP},get S(){return S},get parts(){return parts},get LB(){return LB},renderLB:()=>renderLB(),get camYaw(){return camYaw},input,begin,spawn:t=>spawn(t),ko:v=>knockOut(v,"punch",v3(0,0,-1)),toggleView,get view(){return viewMode},BGM,get AC(){return AC}};
 })();
 </script>
+<div id="impactCut" aria-hidden="true"></div>
+<style>#impactCut{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,.95) 0deg 2.2deg,rgba(255,255,255,0) 2.2deg 9deg),radial-gradient(circle at 50% 52%,rgba(255,255,255,.0) 0,rgba(255,255,255,.0) 22%,rgba(255,250,230,.55) 60%)}
+#impactCut.on{animation:impc .16s steps(2,end)}@keyframes impc{0%{opacity:.95;filter:invert(0)}50%{opacity:.7}100%{opacity:0}}</style>
 </body>
 </html>
