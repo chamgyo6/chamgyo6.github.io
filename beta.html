@@ -890,15 +890,15 @@ function hsnap(k,a=.16,hold=.55){if(k<a){const u=k/a;return 1-(1-u)*(1-u)*(1-u)}
 function guardBase(m,t,sw,bob=1){const B=m.body,aL=m.armL,aR=m.armR,lL=m.legL,lR=m.legR,b=Math.sin(t*7.5)*.022*bob;
   B.position.y=.89+b;B.rotation.y=.32;B.rotation.x=.08;m.head.rotation.y=-.3;
   sw(lL,.38,0);lL.k.rotation.x=.42;sw(lR,-.28,0);lR.k.rotation.x=.5;lL.j.rotation.z=-.06;lR.j.rotation.z=.08;
-  sw(aL,.8,2.05);aL.j.rotation.z=-.18;sw(aR,.62,2.35);aR.j.rotation.z=.22}
+  sw(aL,.42,2.25);aL.j.rotation.z=.3;aL.j.rotation.y=.75;sw(aR,.3,2.4);aR.j.rotation.z=-.3;aR.j.rotation.y=-.75}
 const lerpA=(a,b,e)=>a+(b-a)*e;
 const HPOSE={
   stand(m,t,k,sw){guardBase(m,t,sw)},
   walk(m,t,k,sw){guardBase(m,t,sw,.4);const p=t*11,L=m.legL,R=m.legR;sw(L,.38+Math.sin(p)*.32,0);L.k.rotation.x=.42+Math.max(0,-Math.sin(p))*.5;sw(R,-.28-Math.sin(p)*.32,0);R.k.rotation.x=.5+Math.max(0,Math.sin(p))*.5;m.body.position.y=.89+Math.abs(Math.cos(p))*.03},
   jab(m,t,k,sw){guardBase(m,t,sw,0);const e=hsnap(k,.14,.5),B=m.body;B.rotation.y=.32+.28*e;B.position.y=.89-.03*e;m.head.rotation.y=-.3-.2*e;
-    sw(m.armL,lerpA(.95,1.62,e),lerpA(2.05,0,e));m.armL.j.rotation.z=lerpA(-.18,.05,e);sw(m.legL,.38+.2*e,0)},
+    sw(m.armL,lerpA(.42,1.62,e),lerpA(2.25,0,e));m.armL.j.rotation.z=lerpA(.3,.12,e);m.armL.j.rotation.y=.75*(1-e);sw(m.legL,.38+.2*e,0)},
   punch(m,t,k,sw){guardBase(m,t,sw,0);const e=hsnap(k,.16,.55),B=m.body;B.rotation.y=lerpA(.32,-.85,e);B.rotation.x=.08+.14*e;B.position.y=.89-.06*e;m.head.rotation.y=lerpA(-.3,.7,e);
-    sw(m.armR,lerpA(.75,1.66,e),lerpA(2.35,0,e));m.armR.j.rotation.z=lerpA(.22,-.08,e);sw(m.armL,.8,2.3);
+    sw(m.armR,lerpA(.3,1.66,e),lerpA(2.4,0,e));m.armR.j.rotation.z=lerpA(-.3,-.12,e);m.armR.j.rotation.y=-.75*(1-e);
     sw(m.legL,.38+.25*e,.2*e);m.legL.k.rotation.x=.42+.25*e;sw(m.legR,-.28-.35*e,0);m.legR.k.rotation.x=.5-.4*e},
   upper(m,t,k,sw){guardBase(m,t,sw,0);const B=m.body;if(k<.14){const c=k/.14;B.position.y=.89-.13*c;B.rotation.y=.32-.2*c;sw(m.armR,lerpA(.75,.2,c),lerpA(2.35,2.0,c));m.legL.k.rotation.x=.42+.5*c;m.legR.k.rotation.x=.5+.5*c;return}
     const e=hsnap((k-.14)/.86,.18,.5);B.position.y=lerpA(.76,.99,e);B.rotation.y=lerpA(.12,-.6,e);B.rotation.x=lerpA(.15,-.22,e);m.head.rotation.y=lerpA(-.1,.5,e);m.head.rotation.x=-.2*e;
