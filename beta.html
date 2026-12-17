@@ -893,6 +893,11 @@ function guardBase(m,t,sw,bob=1){const B=m.body,aL=m.armL,aR=m.armR,lL=m.legL,lR
   sw(aL,.42,2.25);aL.j.rotation.z=.3;aL.j.rotation.y=.75;sw(aR,.3,2.4);aR.j.rotation.z=-.3;aR.j.rotation.y=-.75}
 const lerpA=(a,b,e)=>a+(b-a)*e;
 const HPOSE={
+  flurry(m,t,k,sw){const B=m.body;
+    if(k<.42){guardBase(m,t,sw,0);const q=k/.42*4,i=Math.min(3,Math.floor(q)),f=q-i,e=f<.35?1-Math.pow(1-f/.35,3):f<.6?1:1-(f-.6)/.4;const L=i%2===0?m.armL:m.armR,sg=i%2===0?1:-1;
+      sw(L,lerpA(.4,1.64,e),lerpA(2.3,0,e));L.j.rotation.z=sg*lerpA(.3,.1,e);L.j.rotation.y=sg*.75*(1-e);B.rotation.y=.32*sg*e+(1-e)*.1;B.rotation.x=.1+.08*e;B.position.y=.88-.03*e;sw(m.legL,.5,0);m.legL.k.rotation.x=.5;sw(m.legR,-.35,0);m.legR.k.rotation.x=.55;return}
+    const e=Math.min(1,(k-.42)/.5),u=Math.sin(e*Math.PI);B.rotation.x=-e*Math.PI*2;B.position.y=.95+u*1.15;
+    sw(m.legR,lerpA(.3,2.6,Math.min(1,e*2.2)),0);m.legR.k.rotation.x=0;sw(m.legL,.9*u,0);m.legL.k.rotation.x=1.1*u;sw(m.armL,.5*u,.8);sw(m.armR,.5*u,.8);m.armL.j.rotation.z=-.7*u;m.armR.j.rotation.z=.7*u},
   air(m,t,k,sw){/* 점프: 무릎 당기고 팔은 앞·옆으로 균형 */const B=m.body;B.rotation.x=.12;sw(m.legL,.95,0);m.legL.k.rotation.x=1.35;sw(m.legR,.35,0);m.legR.k.rotation.x=1.05;
     sw(m.armL,.55,1.0);m.armL.j.rotation.z=-.35;sw(m.armR,-.25,.6);m.armR.j.rotation.z=.45;m.head.rotation.x=-.08},
   hurt(m,t,k,sw){/* 맞음: 몸이 뒤로 젖혀지고 팔은 앞으로 튕김 */const B=m.body;B.rotation.x=-.38;B.position.y=.92;m.head.rotation.x=-.4;sw(m.armL,.65,.5);m.armL.j.rotation.z=-.45;sw(m.armR,.45,.35);m.armR.j.rotation.z=.5;
