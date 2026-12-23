@@ -309,7 +309,15 @@ body #impactCut.on{animation:impc2 .12s steps(2,end)}
 </style>
 <script>
 // 더블탭 확대 막기(아이폰 사파리는 user-scalable=no를 무시함)
-(()=>{let last=0;document.addEventListener('touchend',e=>{const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select'))return;const n=Date.now();if(n-last<350&&e.changedTouches.length===1)e.preventDefault();last=n},{passive:false});document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
+(()=>{let last=0,lx=0,ly=0,lb=null,st=null;
+document.addEventListener('touchstart',e=>{const p=e.changedTouches[0];st={id:p.identifier,x:p.clientX,y:p.clientY}},{passive:true,capture:true});
+document.addEventListener('touchend',e=>{const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select'))return;const n=Date.now(),p=e.changedTouches[0],b=t&&t.closest&&t.closest('button,a');
+  if(n-last<350&&e.changedTouches.length===1&&e.cancelable){e.preventDefault();
+    /* 확대만 막고 버튼·링크 누름은 살림 (preventDefault 는 클릭까지 없앰). 손가락이 밀렸으면 안 누르고,
+       같은 자리 연타로 방금 나타난 다른 버튼이 눌리는 것도 막음 */
+    if(b&&st&&st.id===p.identifier&&Math.hypot(p.clientX-st.x,p.clientY-st.y)<12&&(b===lb||Math.hypot(p.clientX-lx,p.clientY-ly)>30))b.click()}
+  last=n;lx=p.clientX;ly=p.clientY;lb=b},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
 </script>
 </head>
 <body>
@@ -2019,8 +2027,9 @@ body #impactCut.on{animation:impc2 .12s steps(2,end)}
   // MemberKit is this loader's own name.  The work copy of the game (next/game/beta.html) already has an unrelated
   // NPCKit of its own, so NPCKit is only taken as a short alias when nothing else holds it.
   const api = window.MemberKit = {
-    /** bytes of npc.bin and the url (or data url) of mask.png, e.g. for a single-file build */
-    async fromData(buf, maskUrl) { return new Kit(parse(await inflate(buf)), texture(await image(maskUrl))); },
+    /** bytes of npc.bin and the url (or data url) of mask.png, e.g. for a single-file build. mask: that url, or loadMask(url) already started */
+    loadMask: image,
+    async fromData(buf, mask) { return new Kit(parse(await inflate(buf)), texture(await (typeof mask === 'string' ? image(mask) : mask))); },
     async load(dir, version) {
       const q = version ? '?v=' + version : '';
       const r = await fetch(dir + 'npc.bin' + q);
@@ -2887,17 +2896,21 @@ function loadHP(file,done){
 const HP_FILE=/[?&]tee=0(&|$)/.test(location.search)?'hero_p_notee.bin':'hero_p.bin';
 /* 주인공 고르기: 기본 = 새 모델 1번 옷. 확인용 ?hero=2 / ?hero=3 / ?hero=old(지금까지의 주인공). 새 모델을 못 읽으면 지금까지의 주인공 */
 const HERO_SEL=(/[?&]hero=(1|2|3|old)(?=&|$)/.exec(location.search)||[])[1]||(/[?&]tee=0(&|$)/.test(location.search)?'old':'1');   /* ?tee=0(탱크톱 비교)은 지금까지의 주인공에만 있음 */
-const hpReady=new Promise(res=>{setTimeout(res,4000);const old=()=>loadHP(HP_FILE,o=>{if(o)HP=o;res()});
+let hpSet;const hpIn=new Promise(r=>hpSet=r);
+const hpReady=new Promise(res0=>{const res=()=>{hpSet();res0()};setTimeout(res0,4000);const old=()=>loadHP(HP_FILE,o=>{if(o)HP=o;res()});
   if(HERO_SEL==='old')old();else loadHC('hero_c'+HERO_SEL+'.bin',o=>{if(o){HP=o;res()}else old()})});
 /* 주인공 동작 클립(hero_anim.bin): 실제 모션 데이터를 v2 리그에 입힌 것. 없거나 늦게 오면 예전 주인공(손으로 짠 자세) 그대로 */
 let HA=null,HAfail=false;   /* HAfail: 클립 파일이 확실히 실패(없음·깨짐). 늦게 오는 중이면 false */
 let haLate=false;   /* 4초 안에 결론이 안 났는데 그 뒤에 실패가 확정되면 그때 v1 을 받음 (p3 tech minor-C) */
-const haReady=new Promise(res0=>{const res=()=>{if(!HA){HAfail=true;if(haLate)hpReady.then(loadV1)}res0()};setTimeout(()=>{haLate=true;res0()},4000);
+let haSet;const haIn=new Promise(r=>haSet=r);
+const haReady=new Promise(res0=>{const res=()=>{if(!HA){HAfail=true;if(haLate)hpReady.then(loadV1)}haSet();res0()};setTimeout(()=>{haLate=true;res0()},4000);
  try{fetch('hero_anim.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl))),d0=4+hl,clips={};
   if(h.v!==1||!Array.isArray(h.bones)||h.bones.join()!==HBONES.join())return res();
   for(const c of h.clips||[]){const n=c.nf*79;if(!(c.nf>0&&c.fps>0&&c.off>=0)||d0+c.off+n*2>b.byteLength)continue;c.d=new Int16Array(b.slice(d0+c.off,d0+c.off+n*2));c.dur=(c.nf-1)/c.fps;c.ev=c.ev||{};clips[c.n]=c}
   if(clips.idle||clips.guard)HA={clips,bones:h.bones,ps:(h.posScale||4)/32767,fb:{},note:h.note||''};res()}).catch(()=>res())}catch(e){res()}});
-const heroReady=new Promise(res=>{setTimeout(res,4000);
+/* hero.bin 은 필요할 때만 받음: 새 회원 모델을 못 쓰거나(파일 실패·WebGL1·DecompressionStream 없음) 주인공 파일을 하나도 못 읽었을 때 */
+let heroGet=null;
+const loadHero=()=>heroGet||(heroGet=new Promise(res=>{
  try{fetch('hero.bin').then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return res();const hl=new DataView(b).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));let o=4+hl;const g={},lab={},col={};
   for(const p of h.p){const P=new Int16Array(b.slice(o,o+=p.v*6)),I=new Uint16Array(b.slice(o,o+=p.i*2)),N=new Int8Array(b.slice(o,o+=p.v*3)),C=new Uint8Array(b.slice(o,o+=p.v*3));
     const pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/32767;
@@ -2905,7 +2918,7 @@ const heroReady=new Promise(res=>{setTimeout(res,4000);
     ge.setAttribute('normal',new T.BufferAttribute(N,3,true));
     if(p.l){lab[p.n]=new Uint8Array(b.slice(o,o+=p.v));col[p.n]=C}else ge.setAttribute('color',new T.BufferAttribute(C,3,true));
     g[p.n]=ge}
-  HERO={g,j:h.j,lab,col};res()}).catch(()=>res())}catch(e){res()}});
+  HERO={g,j:h.j,lab,col};res()}).catch(()=>res())}catch(e){res()}}));
 const TOON=(()=>{const d=new Uint8Array([100,96,118,255,165,160,176,255,228,226,232,255]);const t=new T.DataTexture(d,3,1,T.RGBAFormat);t.minFilter=t.magFilter=T.NearestFilter;t.needsUpdate=true;return t})();
 const OUTL=new T.MeshBasicMaterial({color:0x1a1420,side:T.BackSide});OUTL.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.017;')};
 const OUTLN=OUTL.clone();OUTLN.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*.009;')};
@@ -2947,8 +2960,8 @@ function makeHeroV2(s,mat,mats){
 let HP2=null;
 function heroHP(){if(HP2&&HA){HP=HP2;HP2=null}return HP&&(!HP.v2||!!HA)?HP:null}
 /* v1(803KB)은 클립 파일이 확실히 실패했을 때만 받음 (느리게 오는 중이면 안 받음), 타이틀 데모도 기다리지 않음 (p3 tech minor-1) */
-let v1Asked=false;
-function loadV1(){if(v1Asked||!(HP&&HP.v2&&!HA&&HAfail))return;v1Asked=true;loadHP('hero_p_v1.bin',o=>{if(o&&!o.v2&&o.g.skin&&HP&&HP.v2&&!HA){HP2=HP;HP=o}})}
+let v1Get=null;
+function loadV1(){if(!v1Get&&HP&&HP.v2&&!HA&&HAfail)v1Get=new Promise(res=>loadHP('hero_p_v1.bin',o=>{if(o&&!o.v2&&o.g.skin&&HP&&HP.v2&&!HA){HP2=HP;HP=o}res()}));return v1Get}
 const hp1Ready=Promise.all([hpReady,haReady]).then(loadV1);
 /* ===== 새 주인공 모델 (hero_c1·2·3.bin ← integ3/tools/make_game_hero.py) =====
    승인된 모델(메시 비율 그대로)과 그 셀 셰이더·외곽선을 그대로 씀. 기본 = 1번 옷.
@@ -3627,12 +3640,15 @@ function kitSetup(k){
     try{renderer.compile(scene,camera);if((renderer.info.programs||[]).some(p=>p.diagnostics&&!p.diagnostics.runnable))throw new Error('shader')}
     finally{k.dispose(n)}});
 }
-const npcReady=new Promise(res=>{
+/* …Ready 는 늦어도 4초 뒤에 풀림. …In 은 파일 읽기가 진짜로 끝났을 때(성공·실패)만 풀림 */
+let npcSet;const npcIn=new Promise(r=>npcSet=r);
+const npcReady=new Promise(res0=>{const res=()=>{npcSet();res0()};
   try{
     if(/[?&]npc=old(&|$)/.test(location.search)||!window.MemberKit||!window.DecompressionStream||!renderer.capabilities.isWebGL2)return res();
-    setTimeout(res,4000);
+    setTimeout(res0,4000);
+    const mask=MemberKit.loadMask('npc_mask.png?v='+NPC_V);mask.catch(()=>{});   /* 가면 그림은 npc.bin 과 동시에 받음 */
     fetch('npc.bin?v='+NPC_V).then(r=>{if(!r.ok)throw new Error('npc.bin '+r.status);return r.arrayBuffer()})
-      .then(b=>MemberKit.fromData(b,'npc_mask.png?v='+NPC_V)).then(k=>{kitSetup(k);npcKit=k;res()})
+      .then(b=>MemberKit.fromData(b,mask)).then(k=>{kitSetup(k);npcKit=k;res()})
       .catch(e=>{console.warn('npc kit:',e&&e.message||e);res()});
   }catch(e){console.warn('npc kit:',e&&e.message||e);res()}
 });
@@ -4250,7 +4266,7 @@ function disposeGame(){{const lc=document.getElementById('loveCut');if(lc)lc.hid
   const rm=m=>{scene.remove(m.root);scene.remove(m.shadow)};
   rm(S.p.m);S.inno.forEach(n=>rm(n.m));(S.crowd||[]).forEach(c=>{rm(c.m);c.sayEl&&c.sayEl.remove()});(S.walkers||[]).forEach(w=>{rm(w.m);w.sayEl&&w.sayEl.remove()});if(S.staff){rm(S.staff.m);S.staff.tag.remove();S.staff.sayEl&&S.staff.sayEl.remove()}(S.pickups||[]).forEach(q=>{scene.remove(q.g);q.lbl.remove()});S.villains.forEach(v=>{rm(v.m);v.tag&&v.tag.remove();v.arrow&&v.arrow.remove();v.sayEl&&v.sayEl.remove();scene.remove(v.marker)});
   S.objs.forEach(o=>o.mesh&&scene.remove(o.mesh));S.clouds.forEach(c=>scene.remove(c.g));S.villains.forEach(v=>{if(v.stars){scene.remove(v.stars);v.stars=null}});
-  pops.forEach(p=>p.d.remove());pops.length=0;betas.forEach(b=>b.d.remove());betas.length=0;fxReset();
+  document.getElementById('combo').textContent='';pops.forEach(p=>p.d.remove());pops.length=0;betas.forEach(b=>b.d.remove());betas.length=0;fxReset();
   parts.forEach(q=>scene.remove(q.m));parts.length=0;
   if(promptEl)promptEl.style.display='none';
 }
@@ -4325,10 +4341,9 @@ function coachControls(){
 function coachVillain(v){
   if(!S||coachDone('b'))return;const a=project(v.pos.x,v.pos.y+1.1*v.s,v.pos.z);
   if(!a||a[0]<50||a[0]>innerWidth-50||a[1]<130||a[1]>innerHeight-260){v.coachTry=(v.coachTry||0)+1;if(v.coachTry<16&&!v.ko)setTimeout(()=>{if(S&&!S.over&&!v.ko)coachVillain(v)},500);return}
-  const inn=S.walkers.concat(S.inno).map(o=>({o,p:project(o.pos.x,o.pos.y+1.9,o.pos.z)})).filter(q=>q.p&&q.p[0]>40&&q.p[0]<innerWidth-40&&q.p[1]>80&&q.p[1]<innerHeight-80&&Math.hypot(q.p[0]-a[0],q.p[1]-a[1])>150).sort((q,w)=>Math.abs(q.p[0]-a[0])<Math.abs(w.p[0]-a[0])?1:-1)[0];
+  /* 동그라미·설명은 빌런에게만 (일반 회원 표시는 헷갈려서 뺌) */
   const C=[{x:a[0],y:a[1],r:60}],N=[{lx:innerWidth/2,ly:Math.max(150,a[1]-130),tx:a[0],ty:a[1],tr:60,text:'빨간 표시 = 빌런! 이놈만 👊',y:1}];
-  if(inn){C.push({x:inn.p[0],y:inn.p[1],r:50});N.push({lx:Math.min(innerWidth-12,Math.max(12,inn.p[0]+(inn.p[0]>a[0]?120:-120))),ly:inn.p[1]+130,tx:inn.p[0],ty:inn.p[1],tr:50,text:'일반 회원 때리면 경고 ⚠️'})}
-  coachShow('b',C,N)}
+  coachShow('b',C,N)}   /* 빌런 하나만 */
 function coachUlt(){
   if(!S||coachDone('c'))return;const ub=rectOf('uBar');
   if(isTouch){const at=rectOf('bAtk');coachShow('c',[{x:ub.x,y:ub.y,r:26},at],[{lx:innerWidth*.5,ly:ub.y+100,tx:ub.x,ty:ub.y,tr:26,text:'필살기 가득!'},{lx:at.x-60,ly:at.y-at.r-140,tx:at.x,ty:at.y,tr:at.r,text:'꾹~ 누르기 = 체외충격파',y:1}])}
@@ -4423,7 +4438,10 @@ function kstDay(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10)
 const DAY=kstDay();
 const XMAS=DAY.slice(4,6)==='12';   // 12월: 크리스마스 이벤트 (눈·트리·산타 모자·캐럴 장식)
 // 이번 주(한국 시간 월요일 시작) 키: 월요일 날짜 yyyymmdd
-const WEEK=(()=>{const d=new Date(Date.now()+9*3600e3);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10).replace(/-/g,'')})();
+function kstWeek(){const d=new Date(Date.now()+9*3600e3);d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10).replace(/-/g,'')}
+const WEEK=kstWeek();
+const dayOver=()=>kstDay()!==DAY;   // 탭을 열어 둔 채 자정이 지남 (DAY·WEEK 은 낡은 값)
+const stale=()=>dayOver()&&navigator.onLine!==false;   // 새로 고침은 인터넷이 될 때만 (끊긴 채 고치면 오류 화면만 남음). 끊겼으면 그냥 진행하고 낡은 날짜로는 안 올림
 const weekLabel=w=>`${+w.slice(4,6)}/${+w.slice(6)}주`;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const rngFor=k=>mulberry32((+DAY)*1000+k);
@@ -5820,9 +5838,12 @@ document.getElementById('feverEdge').classList.remove('on');
     document.getElementById('over').hidden=false;document.getElementById('touch').hidden=true;
     S.frozen=true;dtx.classList.remove('on');setTimeout(()=>{if(S&&S.frozen&&!document.getElementById('over').hidden)bgmStart('title')},1500);setTimeout(()=>{dtx.hidden=true},500);
     showHighlight();
-    const run=S,post=()=>submitScore().then(async r=>{const el=document.getElementById('overSub');if(r==='new')el.textContent+=' · 🏆 랭킹 기록 갱신!';
+    const run=S,post=()=>(LB.busy=submitScore()).then(async r=>{const el=document.getElementById('overSub');
+      if(r==='lost'){if(S===run)askNameAfter(run,post,LOST_MSG);return}
+      if(r==='fail')return;   // 올리지 못했으면 순위도 말하지 않음
+      if(r==='new')el.textContent+=' · 🏆 랭킹 기록 갱신!';
       const rk=await rankOf(run.score,run.daily?'daily':'all');if(rk&&S===run){run.rank=rk;el.textContent+=` · ${run.daily?'오늘':'전체'} ${rk}위`}});
-    if(cleanNick(nickVal()).length<2&&S.score>0)setTimeout(()=>{if(S===run)askNameAfter(run,post)},900);else post();renderLB();
+    if(cleanNick(nickVal()).length<2&&S.score>0)setTimeout(()=>{if(S===run)askNameAfter(run,post,LB.lost?LOST_MSG:'')},900);else post();renderLB();
   },2800);
 }
 
@@ -5971,7 +5992,7 @@ function syncScene(){
   document.getElementById('bestTxt').textContent='최고 '+hudNum(Math.max(best,S.dScore??S.score));   // 올라가는 중인 점수 기준 (최고가 점수보다 앞서 보이지 않게)
   if(!S.pbDone&&!S.demo&&!S.over&&!S.death&&best>=1000&&S.score>best&&!S.daily){S.pbDone=true;announce('내 신기록 갱신!!',`이전 최고 ${best.toLocaleString()}점 돌파`,'#5fd6a8',0,1.2);cheer(2);sfx('clear');buzz([30,30,90]);document.getElementById('bestTxt').style.color='#5fd6a8'}
   /* 콤보 숫자: 고정 크기, 맞힐 때마다 1.35→1 (0.12초) 튀어 오름 = 한 대 한 대의 확인 */
-  const ce=document.getElementById('combo');if(S.combo>=2){ce.textContent=S.combo+' COMBO';ce.style.color=S.combo>=20?'#c084fc':S.combo>=10?'#ff3b30':'#ffcb45';const ca=S.t-(S.comboPopAt??-9);ce.style.transform=`scale(${ca<.12?(1.35-.35*ca/.12).toFixed(3):1})`}else ce.textContent='';
+  const ce=document.getElementById('combo');if(S.combo>=2&&!S.demo){ce.textContent=S.combo+' COMBO';ce.style.color=S.combo>=20?'#c084fc':S.combo>=10?'#ff3b30':'#ffcb45';const ca=S.t-(S.comboPopAt??-9);ce.style.transform=`scale(${ca<.12?(1.35-.35*ca/.12).toFixed(3):1})`}else ce.textContent='';
   {const wh=document.getElementById('white');wh.style.background=S.inStink&&!S.inChalk?'#a7d98a':'#f5f3ee';const calm=S.stop>0||S.t<(S.bossFocus??-9)||!!(S.koCam&&S.koCam.t>0)||!document.getElementById('clearStamp').hidden;wh.style.opacity=calm?0:S.inChalk?.35:S.inStink?.3:0}   /* 구름 속 화면 씻김은 .35까지, 히트스톱·KO·보스 카드·도장 땐 끔 (p3 시각 V2-M3) */
   /* 흰 번쩍임 절제: 새로 켜질 때만, 0.5초 안 재발동 금지, 최대 0.35, 0.15초, 가운데 45%는 비움(CSS) */
   {const fe=document.getElementById('flash');if(S.flash>(S.flLast||0)+.02&&S.t-(S.flAt??-9)>.5&&!RMQ.matches){S.flAt=S.t;S.flPk=Math.min(.35,S.flash*1.4)}S.flLast=S.flash;
@@ -6304,11 +6325,12 @@ async function claimName(n){
   }catch(e){return 'unknown'}
 }
 let pendingStart=null;
+const LOST_MSG='이 기기의 로그인 정보가 사라져 예전 이름은 쓸 수 없어요. 새 이름을 정해주세요.';
 // 처음 온 사람은 이름 없이 바로 플레이 → 첫 판이 끝난 결과 화면에서 이름을 물어봄
-function askNameAfter(run,post){pendingStart=()=>{if(S===run)post()};const pts=run.score.toLocaleString();
+function askNameAfter(run,post,why){pendingStart=()=>{if(S===run)post()};const pts=run.score.toLocaleString();
   document.getElementById('nameEye').textContent='랭킹 등록';document.getElementById('nameH').innerHTML='';const h=document.getElementById('nameH');h.append(pts+'점!',document.createElement('br'));const em=document.createElement('em');em.textContent='랭킹';h.append(em,'에 올릴 이름은?');h.style.fontSize='clamp(26px,7vw,44px)';
   document.getElementById('nameOk').textContent='이 이름으로 랭킹 등록';document.getElementById('nameSkip').hidden=false;
-  document.getElementById('nameUI').hidden=false;document.getElementById('nameMsg').textContent='';setTimeout(()=>document.getElementById('nameIn').focus(),50)}
+  document.getElementById('nameUI').hidden=false;{const m=document.getElementById('nameMsg');m.textContent=why||'';m.style.wordBreak=why?'keep-all':'';if(why)document.getElementById('nameIn').value=''}setTimeout(()=>document.getElementById('nameIn').focus(),50)}
 document.getElementById('nameSkip').addEventListener('click',()=>{pendingStart=null;document.getElementById('nameUI').hidden=true;document.getElementById('title').style.visibility=''});
 function needName(fn){if(cleanNick(nickVal()).length>=2){fn();return}pendingStart=fn;document.getElementById('nameSkip').hidden=true;document.getElementById('nameOk').textContent='이 이름으로 시작';document.getElementById('nameH').style.fontSize='';
   const ui=document.getElementById('nameUI');ui.hidden=false;document.getElementById('title').style.visibility='hidden';document.getElementById('nameMsg').textContent='';setTimeout(()=>document.getElementById('nameIn').focus(),50)}
@@ -6364,9 +6386,12 @@ async function rankOf(score,b){
       const r=await fetch(`${FS}:runAggregationQuery?${KEY()}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredAggregationQuery:{
         structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'best'},op:'GREATER_THAN',value:{integerValue:String(score)}}}},aggregations:[{alias:'n',count:{}}]}})});
       if(!r.ok)return null;const j=await r.json();const n=+(j[0]&&j[0].result&&j[0].result.aggregateFields&&j[0].result.aggregateFields.n&&j[0].result.aggregateFields.n.integerValue);
-      return Number.isFinite(n)?n+1:null}
-    const top=brd(b).top||[];if(!top.length)return null;
-    if(b==='all'&&LB.backend!=='local'&&top.length>=10&&score<Number(top[top.length-1].best))return null;
+      if(!Number.isFinite(n))return null;
+      return Math.max(1,n+1-(LB.all.mine&&Number(LB.all.mine.best)>score?1:0))}   // 예전의 내 최고 기록도 세어졌으면 뺌
+    if(LB.backend==='firebase'&&!(Date.now()-LB.daily.at<15000))LB.daily.top=await fbTop('daily');
+    const full=b==='daily'?LB.daily.full:null,top=full||brd(b).top||[];if(!top.length)return null;
+    if(full&&LB.backend==='firebase'&&full.length>=300)return null;   // 300개에서 잘린 목록으로는 순위를 모름
+    if(!full&&top.length>=10&&score<Number(top[top.length-1].best))return null;   // 상위 10개만 아는데 그 밖이면 모름
     return top.filter(x=>x.id!==LB.uid&&x.id!=='local-me'&&Number(x.best)>score).length+1;
   }catch(e){return null}
 }
@@ -6385,7 +6410,11 @@ async function fbSignIn(){
   a=a||fbMem;
   if(a&&a.exp>Date.now()+60000)return a;
   if(a&&a.refresh){const r=await fetch(`https://securetoken.googleapis.com/v1/token?${KEY()}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.refresh)});
-    if(r.ok){const j=await r.json();a={uid:j.user_id,token:j.id_token,refresh:j.refresh_token,exp:Date.now()+(+j.expires_in)*1000}}else a=null}
+    if(r.ok){const j=await r.json();if(!j.user_id||!j.id_token)throw new Error('refresh reply');a={uid:j.user_id,token:j.id_token,refresh:j.refresh_token,exp:Date.now()+(+j.expires_in)*1000}}
+    else{/* 저장된 계정은 '이 토큰은 끝났다'는 확답일 때만 버림. 서버 오류·한도 초과·차단 등은 그대로 두고 다음에 다시 */
+      let m='';if(r.status===400)try{m=String((await r.json()).error.message)}catch(e){}
+      if(!/^(INVALID_REFRESH_TOKEN|TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED)\b/.test(m))throw new Error('refresh '+r.status);
+      a=null}}
   if(!a){const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?${KEY()}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
     if(!r.ok)throw new Error('auth '+r.status);const j=await r.json();a={uid:j.localId,token:j.idToken,refresh:j.refreshToken,exp:Date.now()+(+j.expiresIn)*1000}}
   try{localStorage.setItem('chamgyo3d-fbauth',JSON.stringify(a))}catch(e){}
@@ -6407,7 +6436,8 @@ async function fbTop(b){
   if(b==='week'){const d=await fbQuery({from:[{collectionId:'weekly'}],where:{fieldFilter:{field:{fieldPath:'week'},op:'EQUAL',value:{stringValue:WEEK}}},limit:300});
     return sortTop(d.map(x=>{const id=x.document.name.split('/').pop();return Object.assign({id:id.slice(id.indexOf('_')+1)},fromF(x.document.fields))}))}
   if(b==='daily'){const d=await fbQuery({from:[{collectionId:'daily'}],where:{fieldFilter:{field:{fieldPath:'day'},op:'EQUAL',value:{stringValue:DAY}}},limit:300});
-    return sortTop(d.map(x=>{const id=x.document.name.split('/').pop();return Object.assign({id:id.slice(id.indexOf('_')+1)},fromF(x.document.fields))}))}
+    LB.daily.full=d.map(x=>{const id=x.document.name.split('/').pop();return Object.assign({id:id.slice(id.indexOf('_')+1)},fromF(x.document.fields))});LB.daily.at=Date.now();
+    return sortTop(LB.daily.full.slice())}
   const d=await fbQuery({from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'best'},direction:'DESCENDING'}],limit:10});
   return d.map(x=>Object.assign({id:x.document.name.split('/').pop()},fromF(x.document.fields)));
 }
@@ -6418,12 +6448,17 @@ async function fbWrite(b,a,data){
     body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,toF(v)]))})});
   if(!r.ok)throw new Error('write '+r.status);
 }
-async function fbRefresh(){try{const [a,d]=await Promise.all([fbTop('all'),fbTop('daily')]);LB.all.top=a;LB.daily.top=d;LB.state='ok'}catch(e){if(LB.state!=='ok')LB.state='error'}
-  try{LB.week.top=await fbTop('week')}catch(e){}try{LB.champs=await fbChamps()}catch(e){}renderLB()}
+/* 읽기 아끼기: 지난 주 1위는 안 바뀌니 한 번만, 순위표는 5분마다 (실패하면 20초부터 다시). 점수를 낸 뒤에는 바로 새로 읽음 */
+async function fbRefresh(){let ok=true;LB.next=Date.now()+20000;
+  try{const [a,d]=await Promise.all([fbTop('all'),fbTop('daily')]);LB.all.top=a;LB.daily.top=d;LB.state='ok'}catch(e){ok=false;if(LB.state!=='ok')LB.state='error'}
+  try{LB.week.top=await fbTop('week')}catch(e){ok=false}
+  if(!LB.champsOk)try{LB.champs=await fbChamps();LB.champsOk=true}catch(e){ok=false}
+  LB.bad=ok?0:(LB.bad||0)+1;LB.next=Date.now()+(ok?300000:Math.min(300000,10000<<Math.min(LB.bad,5)));renderLB()}
 // 지난 주들의 1위 (주마다 최고 점수 1명)
 async function fbChamps(){const d=await fbQuery({from:[{collectionId:'weekly'}],where:{fieldFilter:{field:{fieldPath:'week'},op:'LESS_THAN',value:{stringValue:WEEK}}},orderBy:[{field:{fieldPath:'week'},direction:'DESCENDING'}],limit:800});
   const by={};for(const x of d){const r=fromF(x.document.fields);if(!r.week)continue;if(!by[r.week]||Number(r.best)>Number(by[r.week].best))by[r.week]=r}
   return Object.keys(by).sort().reverse().slice(0,12).map(w=>by[w])}
+async function loadMine(uid){[LB.all.mine,LB.daily.mine,LB.week.mine]=await Promise.all([fbMine('all',uid),fbMine('daily',uid),fbMine('week',uid).catch(()=>null)]);LB.mineOf=uid}
 async function initLB(){
   const C=window.claude;
   if(C&&C.use){
@@ -6434,7 +6469,7 @@ async function initLB(){
       const fail=()=>{clearTimeout(slow);LB.state='error';renderLB()};
       try{
         db.collection('scores').orderBy('best','desc').limit(10).onSnapshot(snap=>{LB.all.top=snap.docs.map(d=>Object.assign({id:d.id},d.data()));if(!snap.metadata.fromCache)clearTimeout(slow);LB.state='ok';renderLB()},fail);
-        db.collection('daily').where('day','==',DAY).onSnapshot(snap=>{LB.daily.top=sortTop(snap.docs.map(d=>Object.assign({id:d.id},d.data())));renderLB()},()=>{});
+        db.collection('daily').where('day','==',DAY).onSnapshot(snap=>{LB.daily.full=snap.docs.map(d=>Object.assign({id:d.id},d.data()));LB.daily.top=sortTop(LB.daily.full.slice());renderLB()},()=>{});
         if(LB.uid){db.doc('scores/'+LB.uid).onSnapshot(d=>{LB.all.mine=d.exists?d.data():null;renderLB()},()=>{});
           db.doc('daily/'+LB.uid).onSnapshot(d=>{const x=d.exists?d.data():null;LB.daily.mine=x&&x.day===DAY?x:null;renderLB()},()=>{})}
       }catch(e){fail()}
@@ -6444,10 +6479,10 @@ async function initLB(){
   }
   if(FB_ON){
     LB.backend='firebase';
-    try{const a=await fbAuth();LB.uid=a.uid;[LB.all.mine,LB.daily.mine,LB.week.mine]=await Promise.all([fbMine('all',a.uid),fbMine('daily',a.uid),fbMine('week',a.uid).catch(()=>null)]);
+    try{const a=await fbAuth();LB.uid=a.uid;await loadMine(a.uid);
       const sv=LB.all.mine&&LB.all.mine.name;if(sv&&/\(개발자\)$/.test(sv)&&nickVal()!==sv){try{LS.set('chamgyo3d-nick',sv)}catch(e){}showNick()}}catch(e){LB.writeOff=true}
     await fbRefresh();
-    setInterval(()=>{if(!document.hidden&&(!running||(S&&S.over)||!document.getElementById('title').hidden))fbRefresh()},20000);
+    setInterval(()=>{if(Date.now()>=LB.next&&!document.hidden&&(!running||(S&&S.over)||!document.getElementById('title').hidden))fbRefresh()},5000);
     return;
   }
   LB.backend='local';LB.uid='local-me';
@@ -6457,16 +6492,21 @@ async function initLB(){
 async function submitScore(){
   if(!S||S.score<=0)return;
   const b=S.daily?'daily':'all',B=brd(b);
+  if(b==='daily'&&dayOver())return 'fail';   // 지난 날짜의 챌린지 판: 어느 날짜에도 올리지 않음
   const name=cleanNick(nickVal())||'익명 클라이머';
   const row={name,best:Math.min(S.score,999999999),wave:S.wave,kos:S.kos,combo:S.maxCombo,at:Date.now(),title:titleFor(S.score)};if(b==='daily')row.day=DAY;
   if(LB.backend==='local'){const prev=B.top[0]?Number(B.top[0].best):0;B.top=localAdd(b,row).map(r=>Object.assign({},r,{id:r.at===row.at?'local-me':'x'}));renderLB();return S.score>prev?'new':null}
   if(LB.backend==='firebase'){
-    try{const a=await fbAuth();LB.uid=a.uid;await claimName(name);const better=!B.mine||S.score>(Number(B.mine.best)||0);
-      if(b==='all'){const W=LB.week;if(!W.mine||S.score>(Number(W.mine.best)||0)){const wr=Object.assign({},row,{week:WEEK});try{await fbWrite('week',a,wr);W.mine=wr}catch(e){}}}
-      if(better){await fbWrite(b,a,row);B.mine=row;LB.writeOff=false;await fbRefresh();return 'new'}
-      if(B.mine.name!==name){await fbWrite(b,a,{name});B.mine.name=name;await fbRefresh()}
-    }catch(e){LB.writeOff=true;renderLB()}
-    return;
+    try{const a=await fbAuth();LB.uid=a.uid;if(LB.mineOf!==a.uid)await loadMine(a.uid);
+      /* 이름은 남았는데(쿠키) 로그인이 사라짐: 그 이름은 예전 계정 것이라 계속 거절됨 → 이 기기에서 지우고 새로 받음 */
+      if(await claimName(name)==='taken'&&name===cleanNick(nickVal())){try{LS.set('chamgyo3d-nick','')}catch(e){}showNick();LB.lost=true;return 'lost'}
+      LB.writeOff=false;const better=!B.mine||row.best>(Number(B.mine.best)||0);
+      if(b==='all'&&kstWeek()===WEEK){const W=LB.week;if(!W.mine||row.best>(Number(W.mine.best)||0)){const wr=Object.assign({},row,{week:WEEK});try{await fbWrite('week',a,wr);W.mine=wr}catch(e){}}}
+      if(better){await fbWrite(b,a,row);B.mine=row}
+      else if(B.mine.name!==name){await fbWrite(b,a,{name});B.mine.name=name}
+      await fbRefresh();
+      return better?'new':undefined;
+    }catch(e){LB.writeOff=true;renderLB();return 'fail'}
   }
   if(LB.backend!=='claude'||!LB.db||!LB.uid||LB.writeOff)return;
   const ref=LB.db.doc((b==='daily'?'daily/':'scores/')+LB.uid);
@@ -6482,7 +6522,8 @@ document.getElementById('shareBtn').addEventListener('click',async e=>{
   if(!S.statSh){S.statSh=1;stat('sh')}   // 결과 화면 한 번당 1
   const txt=(S.daily?`⚡ ${DAY_LABEL} 참교육 클라이밍 챌린지\n`:'🧗 참교육 클라이밍\n')+`나 ${S.score.toLocaleString()}점${S.rank?` · ${S.daily?'오늘':'전체'} ${S.rank}위 🏆`:''} · "${titleFor(S.score)}" 찍음! (WAVE ${S.wave}, 빌런 ${S.kos}명 참교육)\n이겨볼 사람?`+` (내 점수 깨면 인정 😤) 👉 ${challengeUrl()}`;
   const ta=document.getElementById('shareText');
-  if(!window.claude&&navigator.share){try{await navigator.share({text:txt});return}catch(err){}}
+  if(!window.claude&&navigator.share){const twice=Date.now()-(S.shareAt||0)<1500;S.shareAt=Date.now();   // InvalidStateError 는 연타일 때만 조용히 (공유 창이 멈춰 계속 나면 복사로)
+    try{await navigator.share({text:txt});return}catch(err){if(err&&(err.name==='AbortError'||err.name==='InvalidStateError'&&twice))return}}
   try{await navigator.clipboard.writeText(txt);btn.textContent='복사 완료! 카톡에 붙여넣기';setTimeout(()=>{btn.textContent='결과 공유'},2200)}
   catch(err){ta.value=txt;ta.hidden=false;ta.focus();ta.select();btn.textContent='아래 글을 복사하세요'}
 });
@@ -6626,7 +6667,7 @@ if(DAILY_Q){const t=document.getElementById('title'),sd=document.getElementById(
   if(VS){const nb=document.createElement('b');nb.textContent=VS.name;b.append('🔥 ',nb,old?`님의 ${when} 챌린지 ${VS.score.toLocaleString()}점 · 오늘의 챌린지로 도전!`:`님의 오늘의 챌린지 도전장 · ${VS.score.toLocaleString()}점을 깨라!`)}
   else b.textContent=old?`${when} 챌린지 링크예요 · 오늘의 챌린지에 도전해보세요!`:'⚡ 오늘의 챌린지에 도전장이 왔어요!'}
 function challengeUrl(){const q=new URLSearchParams();if(GYM)q.set('gym',GYM_KEY);if(S&&S.daily)q.set('daily',DAY);const n=cleanNick(nickVal());if(n&&S&&S.score>0){q.set('vs',n);q.set('s',String(S.score))}const qs=q.toString();return 'https://chamgyo6.github.io/'+(qs?'?'+qs:'')}
-function vsHud(){const el=document.getElementById('vsTxt');if(!VS||!S){el.hidden=true;return}el.hidden=false;
+function vsHud(){const el=document.getElementById('vsTxt');if(!VS||!S||S.demo){el.hidden=true;return}el.hidden=false;
   if(S.score>=VS.score){if(!S.vsWon){S.vsWon=true;pop(headPos(S.p,1.3),`🔥 ${VS.name} 추월!!!`,40,'#5fd6a8',1.8);cheer(2);sfx('clear');buzz([30,30,90])}el.className='won';el.textContent=`🔥 ${VS.name} 추월! +${(S.score-VS.score).toLocaleString()}`}
   else{el.className='';el.textContent=`🔥 ${VS.name} ${VS.score.toLocaleString()}까지 ${(VS.score-S.score).toLocaleString()}`}}
 // ---- 빌런 도감: 참교육한 빌런 종류를 이 기기에 모음 ----
@@ -6662,13 +6703,42 @@ function vibSync(){const vb=document.getElementById('vibBtn');vb.textContent=vib
   vb.addEventListener('click',()=>{vibPref=vibOn()?'0':'1';LS.set('chamgyo3d-vib',vibPref);vibSync();if(vibOn())buzz(30);vb.blur()})}}
 document.getElementById('saveQuitBtn').addEventListener('click',()=>{if(S&&S.wave<1)saveRun(1);toTitle()});
 document.getElementById('endRunBtn').addEventListener('click',()=>{if(!S)return;S.userPause=false;S.paused=false;document.getElementById('pauseUI').hidden=true;gameOver('여기까지!','오늘의 참교육 끝')});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();
+  else{const t=document.getElementById('title');if(stale()&&(!S||S.demo)&&!held&&!t.hidden&&!t.style.visibility)location.reload()}});
 addEventListener('keydown',e=>{if(e.code==='Escape'||e.code==='KeyP'){if(S&&S.userPause)resumeGame();else pauseGame()}});
-document.getElementById('continueBtn').addEventListener('click',()=>{const d=loadSave();if(!d)return;
-  (f=>f())(()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4,statW:d.wave});   // 저장된 웨이브까지는 이미 셈
+document.getElementById('continueBtn').addEventListener('click',e=>{const d=loadSave();if(!d)return;
+  startFrom(e.currentTarget,()=>{begin(d.view||'3rd',!!d.daily);Object.assign(S,{score:d.score,kos:d.kos,maxCombo:d.maxCombo,mental:d.mental,warn:d.warn,ult:d.ult,wave:d.wave-1,waveT:1.4,statW:d.wave});   // 저장된 웨이브까지는 이미 셈
     banner('💾 이어하기',`WAVE ${d.wave}부터 다시 참교육`,2,'#5fd6a8')})});
 refreshContinue();refreshDex();
-Promise.all([heroReady,hpReady,haReady,npcReady]).then(()=>setTimeout(startDemo,300));
+/* 모델 파일이 진짜로 다 끝난 때(성공·실패). hero.bin 은 여기서 필요할 때만 받음 */
+let modelsDone=false,modelsGaveUp=false,held=null;
+const modelsIn=Promise.all([npcIn.then(()=>npcKit?0:loadHero()),
+  Promise.all([hpIn,haIn]).then(loadV1).then(()=>heroHP()?0:loadHero())]).catch(()=>{});
+modelsIn.then(()=>{modelsDone=true;if(!held&&S&&S.demo){stopDemo();startDemo()}});   /* 상자 캐릭터로 돌던 타이틀 데모도 새 모델로 */
+Promise.race([modelsIn,new Promise(r=>setTimeout(r,4000))]).then(()=>setTimeout(startDemo,300));
+/* 모델이 아직 오는 중에 시작을 누르면: 상자 캐릭터로 시작하지 않고, 누른 버튼에 안내를 띄운 뒤 다 오면(최대 10초) 스스로 시작.
+   소리는 누른 그 순간에 켬 (브라우저는 터치 없이 소리를 안 켜 줌) */
+function holdStart(btn,go){
+  if(modelsDone||modelsGaveUp){if(held){held.undo();held=null}return false}
+  initAudio();if(AC&&AC.state==='suspended')AC.resume();
+  const label=b=>{const t=b.firstChild,sm=b.querySelector('small'),was=t.textContent;t.textContent=b.classList.contains('linkbtn')?'불러오는 중…':'캐릭터 불러오는 중…';if(sm)sm.style.visibility='hidden';return()=>{t.textContent=was;if(sm)sm.style.visibility=''}};
+  if(held){if(held.btn!==btn){held.undo();held.btn=btn;held.undo=label(btn)}held.go=go;return true}   // 마지막에 누른 것으로 시작
+  const me=held={btn,go,undo:label(btn)};
+  /* 10초는 화면을 보고 있는 동안만 셈 (다른 앱에 다녀온 시간은 빼고). 6초가 지나도 안 오면 대체용 hero.bin 을 받기 시작해, 그만 기다릴 때 상자 대신 이것으로 */
+  const gaveUp=new Promise(r=>{let ms=0,last=performance.now();const iv=setInterval(()=>{const now=performance.now();if(!document.hidden)ms+=Math.min(now-last,1000);last=now;
+    if(held!==me||modelsDone){clearInterval(iv);return}if(ms>=6000)loadHero();if(ms>=10000){clearInterval(iv);r()}},250)});
+  /* 앱을 벗어나 있으면 돌아온 뒤에 시작 (안 보는 동안 판이 시작되지 않게) */
+  const shown=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f);f()});
+  Promise.race([modelsIn,gaveUp]).then(shown).then(()=>{if(held!==me)return;held=null;me.undo();modelsGaveUp=!modelsDone;if(modelsGaveUp)loadHero();
+    if(document.getElementById('dexUI').hidden&&(document.getElementById('howUI').hidden||me.btn.id==='howGo'))me.go();   // 기다리다 다른 화면을 열었으면 시작하지 않음
+    else if(modelsDone&&S&&S.demo){stopDemo();startDemo()}});
+  return true;
+}
+/* 시작 버튼 공통: 날짜가 바뀌었으면 새로 고침(올리던 기록은 마저 올리고), 모델이 오는 중이면 기다림 */
+function startFrom(btn,go){
+  if(stale()){Promise.race([Promise.resolve(LB.busy).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>location.reload());return}
+  if(howSeen()&&holdStart(btn,()=>startFrom(btn,go)))return;
+  go()}
 
 document.getElementById('dexBtn').addEventListener('click',openDex);
 document.getElementById('dexClose').addEventListener('click',()=>{document.getElementById('dexUI').hidden=true;document.getElementById('title').style.visibility=''});
@@ -6678,11 +6748,12 @@ let howNext=null;
 let howMem=false;
 function showHow(next){howNext=next||null;if(!isTouch)document.getElementById('howKeys').innerHTML='<span>WASD 이동</span><span>J·클릭 공격</span><span>Space 점프</span><span>E 잡기</span>';
   document.getElementById('howGo').textContent=next?'알겠어, 시작!':'닫기';document.getElementById('howUI').hidden=false;document.getElementById('title').style.visibility='hidden'}
-document.getElementById('howGo').addEventListener('click',()=>{document.getElementById('howUI').hidden=true;document.getElementById('title').style.visibility='';howMem=true;try{localStorage.setItem('chamgyo3d-how','1')}catch(e){}try{document.cookie=CK+'how=1;max-age=31536000;path=/;SameSite=Lax'}catch(e){}const f=howNext;howNext=null;if(f)f()});
+document.getElementById('howGo').addEventListener('click',e=>{if(howNext){const b=e.currentTarget;if(stale()){location.reload();return}if(holdStart(b,()=>b.click()))return}document.getElementById('howUI').hidden=true;document.getElementById('title').style.visibility='';howMem=true;try{localStorage.setItem('chamgyo3d-how','1')}catch(e){}try{document.cookie=CK+'how=1;max-age=31536000;path=/;SameSite=Lax'}catch(e){}const f=howNext;howNext=null;if(f)f()});
 document.getElementById('howBtn').addEventListener('click',()=>showHow(null));
+function howSeen(){let seen=howMem;try{seen=seen||!!localStorage.getItem('chamgyo3d-how')}catch(e){}try{seen=seen||new RegExp('(?:^|; )'+CK+'how=1').test(document.cookie)}catch(e){}return seen}
 function begin(mode,daily){
   if(S&&S.demo)stopDemo();
-  {let seen=howMem;try{seen=seen||!!localStorage.getItem('chamgyo3d-how')}catch(e){}try{seen=seen||new RegExp('(?:^|; )'+CK+'how=1').test(document.cookie)}catch(e){}if(!seen&&!S){showHow(()=>begin(mode,daily));return}}
+  if(!howSeen()&&!S){showHow(()=>begin(mode,daily));return}
   if(daily!==undefined)lastDaily=daily;
   initAudio();if(AC&&AC.state==='suspended')AC.resume();stat('p');
   if(mode)viewMode=mode;document.getElementById('viewBtn').textContent='시점: '+(viewMode==='3rd'?'3인칭':'쿼터뷰');
@@ -6695,11 +6766,11 @@ function begin(mode,daily){
   document.getElementById('hud').hidden=false;document.getElementById('topbtns').hidden=false;
   if(isTouch)document.getElementById('touch').hidden=false;
 }
-document.getElementById('start3').addEventListener('click',()=>begin('3rd',false));
-document.getElementById('startDaily').addEventListener('click',()=>begin('3rd',true));
-document.getElementById('startIso').addEventListener('click',()=>begin('iso',false));
-document.getElementById('retryBtn').addEventListener('click',()=>begin());
-addEventListener('keydown',e=>{if(e.code==='Enter'){if(!document.getElementById('nameUI').hidden)return;if(!document.getElementById('title').hidden)begin('3rd',!!DAILY_Q);else if(!document.getElementById('over').hidden)begin()}});
+document.getElementById('start3').addEventListener('click',e=>startFrom(e.currentTarget,()=>begin('3rd',false)));
+document.getElementById('startDaily').addEventListener('click',e=>startFrom(e.currentTarget,()=>begin('3rd',true)));
+document.getElementById('startIso').addEventListener('click',e=>startFrom(e.currentTarget,()=>begin('iso',false)));
+document.getElementById('retryBtn').addEventListener('click',e=>startFrom(e.currentTarget,()=>begin()));
+addEventListener('keydown',e=>{if(e.code==='Enter'){if(!document.getElementById('nameUI').hidden||held)return;if(!document.getElementById('title').hidden)startFrom(document.getElementById(DAILY_Q?'startDaily':'start3'),()=>begin('3rd',!!DAILY_Q));else if(!document.getElementById('over').hidden)startFrom(document.getElementById('retryBtn'),()=>begin())}});
 // title backdrop: gym with a couple of climbers
 gymGroup=buildGym();scene.add(gymGroup);
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{scene.remove(gymGroup);disposeGym(gymGroup);gymGroup=buildGym();scene.add(gymGroup)});
