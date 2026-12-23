@@ -2278,12 +2278,12 @@ function textTex(lines,w,h,opt={}){
    방 크기·스폰·관중 자리·루트 자리·게임 판정은 예전과 같고, 보이는 것만 새로 만듦.
    · 정적 물체는 재질별 몇 개의 메시로 합침 (그리기 호출 줄이기). 텍스처는 전부 코드로 그림 (외부 파일 없음)
    · 명암은 주인공 셀 셰이더와 같은 빛 방향으로 미리 구워 넣음 (조명 계산 없음) */
-const BG_PAL={ink:0x2a1a38,floorKind:'concrete',floorCol:0xbaaaa4,
+const BG_PAL={ink:0x2a1a38,floorKind:'concrete',floorCol:0x6d697a,lounge:0x826357,
   mat:0x70568e,mat2:0x684f85,matEdge:0x47345f,side:0xe8ddd4,upper:0x3d2c55,wood:0xc99a6b,woodD:0x8b6249,frame:0x3b2c50,sun:0xffe2bc,
   wall:0xe6dad0,feat:[0x8a6a96,0xb0a47e,0x6b609e,0xdea389],cream:0xf3e3d3,kick:0x6c5485,locker:0xb9a8bf,
   deco:[0x8d6f9e,0x91895f,0x6d6b9d,0xb97a60,0x5f8b87,0x8f8390,0x4d3c60],
   shoes:[0xffcb45,0x5fd6a8,0xf28c4a,0x76517f,0xf3e3d3,0x6a86c8],pot:0xd48966,tree3:0x3f7a5c,xmas:[0xff3b30,0xffcb45,0x8fb7ff,0xfff3e4,0xf28cc0],
-  ceil:0x2b1e40,duct:0x74648a,sky:['#94c8f2','#cbe6fb','#fdeadb'],city:['#c3b4d2','#9b8db4'],tree:['#8db184','#749a74'],
+  ceil:0x2b1e40,duct:0x74648a,sky:['#8cc2f0','#c8e3fa','#fde9d8'],hill:['#b9c6ea','#a3acd8'],city:['#d9c9d9','#b9a6c6','#9c8cb6','#e8d6cc'],tank:'#8d7aa6',roof:'#c98466',street:'#6f6a86',trunk:'#8a6450',tree:['#8db184','#5f8f70'],
   accent:0xffcb45,accentCss:'#ffcb45',mintCss:'#5fd6a8',headCss:'#6e4a86',head2Css:'#4d4182',signBg:'#241639',adBg:'#2e1d45'};
 const BG_L=new T.Vector3(-.52,.55,.65).normalize();
 const bgRGB=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255];
@@ -2298,6 +2298,11 @@ function bgFacet(n){const d=n.dot(BG_L)-BG_L.z;return d>.09?[1.09,1.08,1.06]:d>-
 const bgRng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
 /* ---------- 합치기 ---------- */
+/* 도형마다 한 번만: 인덱스 푼 꼭짓점 + 같은 자리 꼭짓점 번호 (외곽선 법선 합치기용) */
+const BG_TOPO=new WeakMap();
+function bgTopo(g){let t=BG_TOPO.get(g);if(t)return t;const P=(g.index?g.toNonIndexed():g).attributes.position,id=new Int32Array(P.count),m=new Map();
+  for(let i=0;i<P.count;i++){const k=Math.round(P.getX(i)*1000)+','+Math.round(P.getY(i)*1000)+','+Math.round(P.getZ(i)*1000);let u=m.get(k);if(u===undefined){u=m.size;m.set(k,u)}id[i]=u}
+  t={P,id,nu:m.size};BG_TOPO.set(g,t);return t}
 class BgBatch{
   constructor(){this.p=[];this.c=[];this.u=[]}
   v(p,c,u){this.p.push(p[0],p[1],p[2]);this.c.push(c[0],c[1],c[2]);this.u.push(u?u[0]:0,u?u[1]:0)}
@@ -2308,24 +2313,22 @@ class BgBatch{
   /* +z 를 보는 볼록 다각형 (벽 칠). uv = 미터 */
   poly(pts,z,col){const f=typeof col==='function'?col:()=>col;for(let i=1;i+1<pts.length;i++){const a=pts[0],b=pts[i],c=pts[i+1];
     this.tri([a[0],a[1],z],[b[0],b[1],z],[c[0],c[1],z],f(...a),f(...b),f(...c),a,b,c)}}
-  rz(x0,y0,x1,y1,z,col){this.poly([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],z,col)}                                     // +z 보는 면
+  rz(x0,y0,x1,y1,z,col){if(Array.isArray(col)&&Array.isArray(col[0]))this.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],col,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]);else this.poly([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],z,col)}   // +z 보는 면 (색 하나·함수·꼭짓점 4색)
   rzb(x0,y0,x1,y1,z,col,uv){this.quad([x1,y0,z],[x0,y0,z],[x0,y1,z],[x1,y1,z],col,uv||[[x1,y0],[x0,y0],[x0,y1],[x1,y1]])}   // -z (앞 벽)
   rxp(z0,z1,y0,y1,x,col,uv){this.quad([x,y0,z1],[x,y0,z0],[x,y1,z0],[x,y1,z1],col,uv||[[-z1,y0],[-z0,y0],[-z0,y1],[-z1,y1]])}  // +x (왼쪽 벽)
   rxn(z0,z1,y0,y1,x,col,uv){this.quad([x,y0,z0],[x,y0,z1],[x,y1,z1],[x,y1,z0],col,uv||[[z0,y0],[z1,y0],[z1,y1],[z0,y1]])}     // -x (오른쪽 벽)
   floor(x0,z0,x1,z1,y,col,uv){this.quad([x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],col,uv)}
-  geo(g,m,col,flat,shade){const ng=g.index?g.toNonIndexed():g,P=ng.attributes.position,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3(),e=new T.Vector3(),f=new T.Vector3();
+  geo(g,m,col,flat,shade){const P=bgTopo(g).P,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3(),e=new T.Vector3(),f=new T.Vector3();
     for(let i=0;i+2<P.count;i+=3){a.fromBufferAttribute(P,i).applyMatrix4(m);b.fromBufferAttribute(P,i+1).applyMatrix4(m);c.fromBufferAttribute(P,i+2).applyMatrix4(m);
       n.crossVectors(e.subVectors(b,a),f.subVectors(c,a));if(n.lengthSq()<1e-12)continue;n.normalize();
       this.tri([a.x,a.y,a.z],[b.x,b.y,b.z],[c.x,c.y,c.z],flat?col:bgMul(col,(shade||bgShade)(n)))}}
   /* 외곽선: 같은 위치 꼭짓점의 법선을 합쳐 w 만큼 부풀린 껍데기 (BackSide 재질로 그림) */
-  ink(g,m,w,col){const ng=g.index?g.toNonIndexed():g,P=ng.attributes.position,V=[],N=new Map();
-    const key=v=>Math.round(v.x*1000)+','+Math.round(v.y*1000)+','+Math.round(v.z*1000);
-    for(let i=0;i<P.count;i++)V.push(new T.Vector3().fromBufferAttribute(P,i).applyMatrix4(m));
-    const e=new T.Vector3(),f=new T.Vector3();
-    for(let i=0;i+2<V.length;i+=3){const n=new T.Vector3().crossVectors(e.subVectors(V[i+1],V[i]),f.subVectors(V[i+2],V[i]));
-      for(let j=0;j<3;j++){const k=key(V[i+j]),s=N.get(k);if(s)s.add(n);else N.set(k,n.clone())}}
-    const out=V.map(v=>{const n=N.get(key(v)).clone().normalize();return[v.x+n.x*w,v.y+n.y*w,v.z+n.z*w]});
-    for(let i=0;i+2<out.length;i+=3)this.tri(out[i],out[i+1],out[i+2],col)}
+  ink(g,m,w,col){const{P,id,nu}=bgTopo(g),c=P.count,V=new Float64Array(c*3),N=new Float64Array(nu*3),a=new T.Vector3();
+    for(let i=0;i<c;i++){a.fromBufferAttribute(P,i).applyMatrix4(m);V[i*3]=a.x;V[i*3+1]=a.y;V[i*3+2]=a.z}
+    for(let i=0;i+2<c;i+=3){const k=i*3,ex=V[k+3]-V[k],ey=V[k+4]-V[k+1],ez=V[k+5]-V[k+2],fx=V[k+6]-V[k],fy=V[k+7]-V[k+1],fz=V[k+8]-V[k+2],nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx;
+      for(let j=0;j<3;j++){const u=id[i+j]*3;N[u]+=nx;N[u+1]+=ny;N[u+2]+=nz}}
+    const out=i=>{const u=id[i]*3,l=Math.hypot(N[u],N[u+1],N[u+2])||1;return[V[i*3]+N[u]/l*w,V[i*3+1]+N[u+1]/l*w,V[i*3+2]+N[u+2]/l*w]};
+    for(let i=0;i+2<c;i+=3)this.tri(out(i),out(i+1),out(i+2),col)}
   mesh(mat,parent){if(!this.p.length)return null;const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2));
     g.computeBoundingSphere();const m=new T.Mesh(g,mat);m.matrixAutoUpdate=false;if(parent)parent.add(m);return m}
@@ -2353,7 +2356,7 @@ const bgFloorTex=()=>bgCanvasTex('floor',512,512,(q,w,h)=>{const R=bgRng(23);q.f
 /* 매트 한 장: 가장자리 그늘 + 박음질 */
 const bgMatTex=()=>bgCanvasTex('mat',256,256,(q,w,h)=>{const R=bgRng(37);q.fillStyle='#fff';q.fillRect(0,0,w,h);
   for(const [x0,y0,x1,y1] of [[0,0,26,0],[w,0,w-26,0],[0,0,0,18],[0,h,0,h-22]]){const g=q.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'rgba(30,10,50,.20)');g.addColorStop(1,'rgba(30,10,50,0)');q.fillStyle=g;q.fillRect(0,0,w,h)}
-  bgNoise(q,w,h,1100,1.2,.05,R);q.strokeStyle='rgba(255,255,255,.55)';q.lineWidth=2.4;q.setLineDash([9,8]);q.strokeRect(17,13,w-34,h-26);q.setLineDash([]);
+  bgNoise(q,w,h,1100,1.2,.05,R);q.strokeStyle='rgba(255,255,255,.34)';q.lineWidth=2.2;q.setLineDash([9,8]);q.strokeRect(17,13,w-34,h-26);q.setLineDash([]);
   q.strokeStyle='rgba(30,10,50,.12)';q.lineWidth=2;q.strokeRect(13,9,w-26,h-18)});
 /* 그림자: 왼쪽 칸 = 둥근 것, 오른쪽 칸 = 가장자리에서 멀어지며 옅어지는 띠 (v=1 쪽이 진함) */
 const bgAoTex=()=>bgCanvasTex('ao',256,128,q=>{let g=q.createRadialGradient(64,64,0,64,64,62);g.addColorStop(0,'rgba(24,10,40,.56)');g.addColorStop(.55,'rgba(24,10,40,.34)');g.addColorStop(1,'rgba(24,10,40,0)');q.fillStyle=g;q.fillRect(0,0,128,128);
@@ -2364,18 +2367,43 @@ const bgChalkTex=()=>bgCanvasTex('chalk',512,128,q=>{const R=bgRng(53);for(let k
   soft(cx,cy,44,.34);for(let i=0;i<9;i++){const an=R()*7,d=R()*28;soft(cx+Math.cos(an)*d,cy+Math.sin(an)*d*.8,8+R()*14,.3+R()*.25)}
   q.lineCap='round';const lean=(R()-.5)*14;for(let f=0;f<4;f++){const x=cx-21+f*14+R()*4,y0=cy-10-R()*8,y1=cy+20+R()*14;for(const [w,a] of [[11,.14],[6,.3]]){q.strokeStyle=`rgba(255,255,255,${k%2?a*.6:a})`;q.lineWidth=w;q.beginPath();q.moveTo(x,y0);q.quadraticCurveTo(x+lean*.3,(y0+y1)/2,x+lean,y1);q.stroke()}}
   for(let i=0;i<26;i++){const an=R()*7,d=18+R()*38;q.fillStyle=`rgba(255,255,255,${.25+R()*.4})`;q.beginPath();q.arc(cx+Math.cos(an)*d,cy+Math.sin(an)*d*.8,R()*1.6+.5,0,7);q.fill()}}});
-/* 창밖 낮 하늘 + 건물 실루엣 (글자·로고 없음) */
-const bgSkyTex=()=>bgCanvasTex('sky',1024,256,(q,w,h)=>{const R=bgRng(71),P=BG_PAL;const g=q.createLinearGradient(0,0,0,h);g.addColorStop(0,P.sky[0]);g.addColorStop(.55,P.sky[1]);g.addColorStop(1,P.sky[2]);q.fillStyle=g;q.fillRect(0,0,w,h);
-  q.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<7;i++){const x=R()*w,y=20+R()*80;for(let j=0;j<6;j++){q.beginPath();q.arc(x+j*15-40+R()*8,y+R()*7,9+R()*11,0,7);q.fill()}}
-  for(const [col,base,hh] of [[P.city[0],150,70],[P.city[1],185,62]]){let x=-20;while(x<w){const bw=28+R()*60,bh=base-R()*hh;q.fillStyle=col;q.fillRect(x,bh,bw,h-bh);
-      q.fillStyle='rgba(255,244,214,.55)';for(let wy=bh+9;wy<h-30;wy+=15)for(let wx=x+6;wx<x+bw-8;wx+=12)if(R()<.28)q.fillRect(wx,wy,5,7);x+=bw+R()*14}}
-  for(let x=0;x<w;x+=22){q.fillStyle=P.tree[(x/22|0)%2];q.beginPath();q.arc(x+R()*10,h-10-R()*16,17+R()*13,0,7);q.fill()}
-  q.fillStyle='rgba(255,255,255,.14)';for(let x=-h;x<w;x+=230){q.beginPath();q.moveTo(x,h);q.lineTo(x+60,h);q.lineTo(x+60+h*.7,0);q.lineTo(x+h*.7,0);q.fill()}});   /* 유리 반사 */
+/* 창밖 낮 풍경: 하늘 → 먼 산 두 겹 → 모양이 다른 건물(옥상 물탱크·박공지붕·발코니) → 가로수. 좌우로 이어지게 그림 (글자·로고 없음) */
+const bgSkyTex=()=>bgCanvasTex('sky',1024,256,(q,w,h)=>{const R=bgRng(71),P=BG_PAL;
+  const wrap=f=>{for(const o of[-w,0,w]){q.save();q.translate(o,0);f();q.restore()}};
+  const g=q.createLinearGradient(0,0,0,h);g.addColorStop(0,P.sky[0]);g.addColorStop(.55,P.sky[1]);g.addColorStop(1,P.sky[2]);q.fillStyle=g;q.fillRect(0,0,w,h);
+  for(let i=0;i<9;i++){const x=R()*w,y=18+R()*62,s=.6+R()*.8;wrap(()=>{for(let j=0;j<7;j++){const cx=x+(j-3)*17*s,r=(21-Math.abs(j-3)*3.5)*s,cy=y-r*.45;const c=q.createRadialGradient(cx,cy,0,cx,cy,r);c.addColorStop(0,'rgba(255,255,255,.95)');c.addColorStop(.6,'rgba(255,255,255,.7)');c.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=c;q.beginPath();q.arc(cx,cy,r,0,7);q.fill()}})}
+  const ridge=(base,amp,col,k)=>{q.fillStyle=col;q.beginPath();q.moveTo(0,h);for(let x=0;x<=w;x+=4){const t=x/w*6.2832;q.lineTo(x,base-amp*(.55*Math.abs(Math.sin(t*k+1.3))+.3*Math.abs(Math.sin(t*(k*2+1)+.4))+.15*Math.sin(t*(k*5+2))))}q.lineTo(w,h);q.fill()};
+  ridge(150,62,P.hill[0],2);ridge(166,46,P.hill[1],3);
+  const lit='rgba(255,240,206,.82)',dim='rgba(255,255,255,.28)';
+  for(let x=0,i=0;x<w-20;i++){const bw=34+(R()*48|0),kind=(R()*4)|0,bh=kind===2?30+R()*18:46+R()*58,y=206-bh,col=P.city[(i+(R()<.3?1:0))%P.city.length];
+    wrap(()=>{q.fillStyle=col;q.fillRect(x,y,bw,h-y);q.fillStyle='rgba(255,255,255,.20)';q.fillRect(x,y,4,bh);
+      if(kind===0){q.fillStyle=col;q.fillRect(x+bw*.22,y-14,bw*.56,15);q.fillRect(x+bw*.5-1,y-30,2,17);q.fillStyle=lit;for(let wy=y+8;wy<196;wy+=13)for(let wx=x+8;wx<x+bw-8;wx+=10)if(((wx+wy*3+i*7)%29)<13)q.fillRect(wx,wy,4,7)}
+      else if(kind===1){q.fillStyle=P.tank;q.fillRect(x+bw*.56,y-13,16,11);q.fillRect(x+bw*.56-2,y-15,20,3);q.fillStyle=col;q.fillRect(x+bw*.56+2,y-3,3,4);q.fillRect(x+bw*.56+11,y-3,3,4);q.fillRect(x,y-4,bw,4);
+        q.fillStyle=dim;for(let wy=y+9;wy<196;wy+=14)q.fillRect(x+6,wy,bw-12,5)}
+      else if(kind===2){q.fillStyle=P.roof;q.beginPath();q.moveTo(x-3,y+1);q.lineTo(x+bw/2,y-17);q.lineTo(x+bw+3,y+1);q.fill();q.fillStyle=lit;for(let wx=x+7;wx<x+bw-12;wx+=17)q.fillRect(wx,y+9,9,11)}
+      else{q.fillStyle='rgba(255,255,255,.34)';for(let wy=y+12;wy<196;wy+=15){q.fillRect(x+3,wy,bw-6,2);q.fillStyle=lit;if((wy+i)%3===0)q.fillRect(x+9+((wy*7)%(bw-24)),wy-8,7,7);q.fillStyle='rgba(255,255,255,.34)'}}});x+=bw+3+(R()*9|0)}
+  q.fillStyle=P.street;q.fillRect(0,226,w,h-226);
+  for(let x=6;x<w;x+=30+R()*34){const kind=(R()*3)|0,c=P.tree[(R()*2)|0],s=.75+R()*.55,by=232+R()*8;
+    wrap(()=>{const ball=(dx,dy,r,f)=>{q.fillStyle=f;q.beginPath();q.ellipse(x+dx*s,by-dy*s,r[0]*s,r[1]*s,0,0,7);q.fill()};q.fillStyle=P.trunk;q.fillRect(x-2.5*s,by-24*s,5*s,26*s);
+      if(kind===0){ball(0,34,[17,16],c);ball(-13,25,[12,11],c);ball(13,26,[12,11],c);ball(-4,40,[9,8],'rgba(255,255,255,.16)')}
+      else if(kind===1){ball(0,40,[11,29],c);ball(-3,49,[5,13],'rgba(255,255,255,.16)')}
+      else{ball(-9,10,[14,11],c);ball(9,9,[13,10],c);ball(0,17,[12,11],c)}})}
+  q.fillStyle='rgba(255,255,255,.12)';for(let x=-h;x<w;x+=256){q.beginPath();q.moveTo(x,h);q.lineTo(x+54,h);q.lineTo(x+54+h*.7,0);q.lineTo(x+h*.7,0);q.fill();q.beginPath();q.moveTo(x+72,h);q.lineTo(x+86,h);q.lineTo(x+86+h*.7,0);q.lineTo(x+72+h*.7,0);q.fill()}},true);   /* 끝 = 유리 반사 */
 
 /* ---------- 홀드 ---------- */
 function bgLumpy(g,fn){const P=g.attributes.position,v=new T.Vector3();for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);
   const s=Math.sin(Math.round(v.x*100)*12.9898+Math.round(v.y*100)*78.233+Math.round(v.z*100)*37.719)*43758.5453,j=s-Math.floor(s);
   v.multiplyScalar(1+(j-.5)*.22);fn(v);P.setXYZ(i,v.x,v.y,v.z)}g.computeBoundingBox();return g}
+let BGS=null;
+/* 암벽화: 옆모습(앞코가 살짝 내려간 다운토)을 두께로 뽑음. 길이 1, 바닥 y=0, 앞코 +x */
+function bgShoe(){if(BGS)return BGS;
+  const ex=(pts,d)=>{const s=new T.Shape();s.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)s.lineTo(...pts[i]);const g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:false,curveSegments:1});g.translate(0,0,-d/2);return g};
+  const bot=[[-.47,.02],[-.34,0],[-.16,.01],[.05,.075],[.26,.035],[.42,0],[.5,.02]];
+  return BGS={
+    sole:ex([...bot,...bot.slice().reverse().map(p=>[p[0],p[1]+.085])],.42),
+    upper:ex([...bot.map(p=>[p[0],p[1]+.085]),[.52,.15],[.44,.215],[.26,.27],[.08,.37],[-.03,.45],[-.15,.39],[-.29,.37],[-.39,.49],[-.48,.43],[-.5,.25]],.36),
+    strap:new T.BoxGeometry(.085,.06,.43).rotateZ(-.62).translate(-.015,.375,0)};
+}
 let BGH=null;
 function bgHolds(){if(BGH)return BGH;const I=d=>new T.IcosahedronGeometry(1,d);
   const lo=(sx,sy,sz,back)=>bgLumpy(I(0),v=>{if(v.z<0)v.z*=back;v.x*=sx;v.y*=sy;v.z*=sz});
@@ -2389,6 +2417,9 @@ function bgHolds(){if(BGH)return BGH;const I=d=>new T.IcosahedronGeometry(1,d);
     chip:bgLumpy(I(0),v=>{if(v.z<0)v.z*=.3;v.x*=1.1;v.y*=.7;v.z*=.6}),
     bolt:new T.CircleGeometry(1,6)};
 }
+
+/* 앞 벽·오른쪽 벽에 걸린 것: 카메라가 그 벽 너머(쿼터뷰, 물러난 3인칭)면 감춤 — 벽은 한쪽 면이라 안 보이는데 물건만 공중에 떠 보이므로 */
+function bgCut(){const h=gymGroup&&gymGroup.userData.hung;if(!h)return;const c=camera.position,f=c.z<RZ1-.8,r=c.x<RX1-.8;for(const m of h.f)m.visible=f;for(const m of h.r)m.visible=r}
 
 /* ---------- 방 ---------- */
 let SIGN=null;   /* 천장 네온 간판: 화면 위 HUD 띠(위 27%)에 걸리면 흐리게 (p4 M3) */
@@ -2410,6 +2441,10 @@ function buildGym(){
   /* 상자 하나: 면마다 셀 명암, w>0 이면 외곽선 */
   const box3=(x,y,z,w,h,d,col,o={})=>{const m=bgM(x,y,z,w,h,d,o.rx||0,o.ry||0,o.rz||0),c=typeof col==='number'?C(col):col;(o.to||at(x,z).flat).geo(boxG,m,c,o.flat);if(o.ink)(o.inkTo||at(x,z).ink).ink(boxG,m,o.ink,ink(c))};
   const shape=(geo,x,y,z,s,col,o={})=>{const m=bgM(x,y,z,o.sx??s,o.sy??s,o.sz??s,o.rx||0,o.ry||0,o.rz||0),c=typeof col==='number'?C(col):col;(o.to||at(x,z).flat).geo(geo,m,c,o.flat);if(o.ink)at(x,z).ink.ink(geo,m,o.ink,ink(c,o.inkK??.62))};
+  /* 벽에 걸린 것은 따로 합침 (bgCut) */
+  const HUNG={f:{flat:new BgBatch(),ink:new BgBatch()},r:{flat:new BgBatch(),ink:new BgBatch()}};
+  const hbox=(s,x,y,z,w,h,d,col,o={})=>box3(x,y,z,w,h,d,col,HUNG[s]?Object.assign({to:HUNG[s].flat,inkTo:HUNG[s].ink},o):o);
+  const hshape=(s,geo,x,y,z,sc,col,o={})=>{if(!HUNG[s])return shape(geo,x,y,z,sc,col,o);const m=bgM(x,y,z,o.sx??sc,o.sy??sc,o.sz??sc,o.rx||0,o.ry||0,o.rz||0),c=typeof col==='number'?C(col):col;HUNG[s].flat.geo(geo,m,c,o.flat);if(o.ink)HUNG[s].ink.ink(geo,m,o.ink,ink(c,o.inkK??.62))};
   /* 바닥 그림자 */
   const blob=(x,z,w,d,y=.006)=>at(x,z).ao.floor(x-w/2,z-d/2,x+w/2,z+d/2,y,[1,1,1],[[0,0],[.5,0],[.5,1],[0,1]]);
   const band=(x0,z0,x1,z1,y,dark)=>{const U=[[.55,1],[.95,1],[.95,0],[.55,0]];   // dark = 진한 변: 'z0'|'z1'|'x0'|'x1'
@@ -2420,13 +2455,21 @@ function buildGym(){
 
   /* ===== 바닥 (벽·옆벽 가까이는 살짝 어둡게) ===== 콘크리트는 텍스처 없이 꼭짓점 색 얼룩 + 줄눈 (화면을 넓게 덮는 면이라 싸게) */
   {const fc=C(P.floorCol),x0=RX0,x1=RX1,z0=WALL_Z,z1=RZ1+1,nx=36,nz=20,wd=P.floorKind==='wood',FR=bgRng(907);
-    const ao=(x,z)=>{const d=Math.min(x-RX0,RX1-x,RZ1-z,z-WALL_Z+.4);const k=clamp(d/1.6,0,1),k2=clamp(Math.hypot((x+2)/19,z/11),0,1.2);return bgK(fc,(.78+.22*k*(2-k))*(1.03-.07*k2*k2))};
+    const aok=(x,z)=>{const d=Math.min(x-RX0,RX1-x,RZ1-z,z-WALL_Z+.4);const k=clamp(d/1.6,0,1),k2=clamp(Math.hypot((x+2)/19,z/11),0,1.2);return(.78+.22*k*(2-k))*(1.03-.07*k2*k2)},ao=(x,z)=>bgK(fc,aok(x,z));
     const vc=[];for(let i=0;i<=nx;i++){vc[i]=[];for(let j=0;j<=nz;j++)vc[i][j]=bgK(ao(x0+(x1-x0)*i/nx,z0+(z1-z0)*j/nz),wd?1:1+(FR()-.5)*.05)}
     for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=x0+(x1-x0)*i/nx,b=x0+(x1-x0)*(i+1)/nx,c=z0+(z1-z0)*j/nz,d=z0+(z1-z0)*(j+1)/nz,col=[vc[i][j+1],vc[i+1][j+1],vc[i+1][j],vc[i][j]];
       (wd?B.floor:B.flat).floor(a,c,b,d,0,col,[[a/4,-d/4],[b/4,-d/4],[b/4,-c/4],[a/4,-c/4]])}
     if(!wd){const J=(a,c,b,d,k)=>B.deco.floor(a,c,b,d,.001,[bgK(ao(a,d),k),bgK(ao(b,d),k),bgK(ao(b,c),k),bgK(ao(a,c),k)]);
       for(let x=x0+2;x<x1-.1;x+=2)for(let z=z0;z<RZ1-.01;z+=2){const e=Math.min(RZ1,z+2);J(x-.011,z,x+.011,e,.9);J(x+.011,z,x+.022,e,1.05)}
-      for(let z=z0+2;z<RZ1-.1;z+=2)for(let x=x0;x<x1-.01;x+=2){const e=Math.min(x1,x+2);J(x,z-.011,e,z+.011,.9);J(x,z+.011,e,z+.022,1.05)}}}
+      for(let z=z0+2;z<RZ1-.1;z+=2)for(let x=x0;x<x1-.01;x+=2){const e=Math.min(x1,x+2);J(x,z-.011,e,z+.011,.9);J(x,z+.011,e,z+.022,1.05)}
+      /* 앞쪽 라운지는 짙은 원목 마루 (바지보다 어둡게, 납작) */
+      {const wc=C(P.lounge),LR=bgRng(1931),q=(a,c,b,d,col,y)=>B.deco.floor(a,c,b,d,y,[bgK(col,aok(a,d)),bgK(col,aok(b,d)),bgK(col,aok(b,c)),bgK(col,aok(a,c))]);
+        const za=4.6,n=13,pw=(RZ1-za)/n;for(let x=x0;x<x1-.01;x+=3)q(x,za,Math.min(x1,x+3),RZ1,bgK(wc,.66),.0018);
+        for(let i=0;i<n;i++){const c=za+i*pw;for(let x=x0,L=.6+LR()*2.4;x<x1-.01;x+=L,L=2+LR()*2.2){const e=Math.min(x1,x+L);q(x,c+.009,e-.014,c+pw-.009,bgK(wc,.94+LR()*.11),.0048)}}
+        q(x0,za-.09,x1,za,bgMix(fc,C(P.cream),.42),.0052)}}}
+
+  /* 매트 밖 통로 선 (납작) */
+  {const lc=bgMix(C(P.floorCol),C(P.accent),.34),lc2=bgMix(C(P.floorCol),C(P.cream),.22);B.deco.floor(WALL_X0-.5,-2.02,WALL_X1+.5,-1.94,.002,lc);B.deco.floor(WALL_X0-.5,-1.8,WALL_X1+.5,-1.77,.002,lc2)}
 
   /* ===== 두꺼운 매트: 두 줄 패드 + 앞 모서리(비스듬한 옆면) + 바닥 그림자 ===== */
   {const x0=WALL_X0-.5,x1=WALL_X1+.5,n=12,pw=(x1-x0)/n,edge=C(P.matEdge),zm=WALL_Z+2.25,zf=MAT_Z1-.09;
@@ -2468,22 +2511,58 @@ function buildGym(){
   box3(RX0+.04,WY+.04,0,.08,.08,RZ1-WALL_Z,woodD);B.flat.rxn(WALL_Z,RZ1,WY,WY+.08,RX1-.03,woodD);for(const [a,b] of [[RX0,-1.55],[1.55,RX1]])B.flat.rzb(a,WY,b,WY+.08,RZ1-.03,woodD);
   band(RX0,WALL_Z,RX0+.7,RZ1,.009,'x0');band(RX1-.7,WALL_Z,RX1,RZ1,.009,'x1');band(RX0,RZ1-.7,RX1,RZ1,.009,'z1');
 
+  /* ----- 옆 벽·앞 벽 평면 그리기: (u,y) 는 방 안에서 본 좌표. 안쪽만 보이는 한 면 (카메라가 벽 밖이면 안 보임) ----- */
+  const wallK=(f,y)=>{const t=clamp((y-WY)/(6.1-WY),0,1);return f==='R'?.94+.06*t:f==='L'?.82+.08*t:.84+.08*t};
+  const wq=(f,pts,col,off,lit=true)=>{const to=f==='R'?p=>[RX1-off,p[1],p[0]]:f==='L'?p=>[RX0+off,p[1],p[0]]:p=>[p[0],p[1],RZ1-off];
+    let v=pts.map(to),k=pts.map(p=>lit?bgK(col,wallK(f,p[1])):col);
+    if(f!=='R'){v=[v[1],v[0],v[3],v[2]];k=[k[1],k[0],k[3],k[2]]}B.flat.quad(v[0],v[1],v[2],v[3],k)};   /* 한 면짜리: 벽 너머에서는 저절로 안 보임 */   /* pts = 왼아래·오른아래·오른위·왼위 (R 벽은 u=z) */
+  /* 산 능선 벽화 두 겹: 벽을 따라 이어지고 색 차이는 작게 (캐릭터보다 조용하게) */
+  {const MR=bgRng(1307),far=bgMix(side,C(P.feat[2]),.24),near=bgMix(side,bgMix(C(P.feat[0]),C(P.feat[3]),.55),.5),y0=WY+.08;
+    for(const [f,a,b] of [['R',WALL_Z,RZ1],['L',WALL_Z,RZ1],['F',RX0,RX1]])for(const [col,lo,hi,off] of [[far,2.25,3.45,.003],[near,1.55,2.55,.008]]){
+      const n=Math.round((b-a)/1.5),pts=[];for(let i=0;i<=n;i++)pts.push([a+(b-a)*i/n,i%2?lo+(hi-lo)*(.55+.45*MR()):lo+(hi-lo)*.4*MR()]);
+      for(let i=0;i<n;i++)wq(f,[[pts[i][0],y0],[pts[i+1][0],y0],[pts[i+1][0],pts[i+1][1]],[pts[i][0],pts[i][1]]],col,off)}}
+  /* 액자 (글자 없음): 산·삼각 홀드·해 */
+  const art=(f,u,y,w,h,kind)=>{const x=f==='R'?RX1-.03:f==='L'?RX0+.03:u,z=f==='F'?RZ1-.03:u;hbox(f.toLowerCase(),x,y,z,f==='F'?w:.04,h,f==='F'?.04:w,woodD,{ink:.01});
+    const m=.07,o=.056,x0=u-w/2+m,x1=u+w/2-m,y0=y-h/2+m,y1=y+h/2-m;wq(f,[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],C(P.cream),o,false);
+    const W2=x1-x0,H2=y1-y0;
+    const poly4=(a,b,c,d,col,off)=>{const q=[a,b,c,d].map(p=>[x0+p[0]*W2,y0+p[1]*H2]);wq(f,q,col,off,false)};
+    const D2=P.deco.map(C);
+    if(kind===0){poly4([.02,.02],[.72,.02],[.42,.66],[.38,.66],D2[6],.062);poly4([.36,.02],[.98,.02],[.72,.48],[.68,.48],D2[0],.066);poly4([.66,.68],[.86,.68],[.86,.84],[.66,.84],C(P.accent),.064)}
+    else if(kind===1){poly4([.12,.1],[.88,.1],[.52,.52],[.48,.52],D2[3],.062);poly4([.28,.48],[.72,.48],[.52,.9],[.48,.9],D2[4],.064)}
+    else{poly4([.1,.08],[.42,.08],[.42,.92],[.1,.92],D2[2],.062);poly4([.5,.08],[.9,.08],[.9,.48],[.5,.48],C(P.accent),.062);poly4([.5,.56],[.9,.56],[.9,.92],[.5,.92],D2[1],.062)}};
+  art('R',5.95,2.1,.82,1.02,0);art('R',7.0,2.1,.82,1.02,1);art('R',8.05,2.1,.82,1.02,2);
+  art('L',-8.1,2.35,1.25,1.45,0);art('F',-17,2.3,1.05,1.35,1);art('F',15.6,2.3,1.05,1.35,0);
+  /* 카운터 뒤 원목 살 벽 + 둥근 벽등 */
+  {for(let z=-1.1;z<1.92;z+=.19)wq('R',[[z,WY+.08],[z+.13,WY+.08],[z+.13,2.9],[z,2.9]],bgK(wood,((z*5)|0)%3?1:.9),.012);
+    hbox('r',RX1-.04,2.93,.41,.07,.07,3.16,woodD);const lamp=new T.CylinderGeometry(.13,.13,.07,12);
+    for(const [f,u,y] of [['R',-.85,3.4],['R',1.7,3.4],['R',-4.2,3.35],['R',7,3.25],['L',2.9,3.2],['L',-8.1,3.55],['F',-17,3.4],['F',15.6,3.4],['F',-12.5,4.1],['F',13,3.6]]){
+      const x=f==='R'?RX1-.045:f==='L'?RX0+.045:u,z=f==='F'?RZ1-.045:u,o=f==='F'?{rx:Math.PI/2}:{rz:Math.PI/2};
+      hshape(f.toLowerCase(),lamp,x,y,z,1,[1,.93,.78],Object.assign({flat:true,ink:.02},o))}}
+  /* 벽걸이 화분: 머리 위 높이 (걷는 자리를 안 막음) */
+  {const pot=new T.CylinderGeometry(.14,.1,.2,9),leaf=new T.IcosahedronGeometry(1,0),lc=[C(0x6f8f55),C(0x557a52),C(0x86a062)],LR=bgRng(211);
+    for(const [x,y] of [[-12.45,3.0],[1.86,3.25],[14.45,2.85],[17.1,3.15],[-1.95,3.35]]){const z=RZ1-.17;hbox('f',x,y-.13,RZ1-.08,.06,.05,.16,frame);hshape('f',pot,x,y,z,1,C(P.pot),{ink:.01});
+      for(let i=0;i<13;i++){const dx=(LR()-.5)*.36,drop=i<6?-.16+LR()*.1:.08+(i-6)*.085,side2=i<6?dx:(i%2?.11:-.11)+dx*.3;
+        hshape('f',leaf,x+side2,y-drop,z-.02-LR()*.05,1,lc[i%3],{sx:.08,sy:.1,sz:.03,rz:dx*4,ink:.004})}}}
+
   /* ===== 큰 창 (왼쪽 벽·앞 벽) + 바닥에 떨어지는 낮 햇빛 ===== */
   const winL=(z0,z1,y0,y1,u0)=>{B.sky.quad([RX0+.03,y0,z1],[RX0+.03,y0,z0],[RX0+.03,y1,z0],[RX0+.03,y1,z1],[1,1,1],[[u0,0],[u0+.3,0],[u0+.3,1],[u0,1]]);
     for(const z of [z0,(z0+z1)/2,z1])box3(RX0+.06,(y0+y1)/2,z,.08,y1-y0+.12,.09,frame);
-    for(const y of [y0,y0+(y1-y0)*.68,y1])box3(RX0+.06,y,(z0+z1)/2,.09,.09,z1-z0,frame);box3(RX0+.13,y0-.09,(z0+z1)/2,.26,.07,z1-z0+.2,wood)};
+    for(const y of [y0,y0+(y1-y0)*.68,y1])box3(RX0+.06,y,(z0+z1)/2,.09,.09,z1-z0,frame);box3(RX0+.07,y0-.09,(z0+z1)/2,.14,.07,z1-z0+.2,wood)};
   const sun=C(P.sun),none=[0,0,0];
   [[-7,-4.5,0],[-3.9,-1.4,.3],[-.8,1.7,.55],[6,8.5,.1]].forEach(([z0,z1,u])=>{winL(z0,z1,1.45,5.5,u);
-    const s=bgK(sun,.19),y=.066;   // 창 두 칸 모양 햇빛
+    const s=bgK(sun,.10),y=.066;   // 창 두 칸 모양 햇빛
     for(const [a,b] of [[z0+.12,(z0+z1)/2-.1],[(z0+z1)/2+.1,z1-.12]])B.glow.quad([RX0+.9,y,b+.3],[RX0+4.6,y,b+1.7],[RX0+4.6,y,a+1.7],[RX0+.9,y,a+.3],[s,none,none,s]);});
   const winF=(x0,x1,y0,y1,u0)=>{B.sky.quad([x1,y0,RZ1-.03],[x0,y0,RZ1-.03],[x0,y1,RZ1-.03],[x1,y1,RZ1-.03],[1,1,1],[[u0,0],[u0+.34,0],[u0+.34,1],[u0,1]]);
     for(const x of [x0,(x0+x1)/2,x1])B.flat.rzb(x-.05,y0-.06,x+.05,y1+.06,RZ1-.055,frame);for(const y of [y0,y0+(y1-y0)*.68,y1])B.flat.rzb(x0,y-.05,x1,y+.05,RZ1-.06,frame)};
-  {const s=bgK(sun,.085),n=[0,0,0],sx=.8,sz=1.18;   // 앞 창 햇빛: 빛 방향(-.52,.55,.65)대로 -z, +x 로 떨어짐
+  {const s=bgK(sun,.05),n=[0,0,0],sx=.8,sz=1.18;   // 앞 창 햇빛: 빛 방향(-.52,.55,.65)대로 -z, +x 로 떨어짐
     for(const [x0,x1] of [[-11.6,-7.4],[-6.8,-2.6],[2.2,6.4],[7,11.2]])for(const [a,b] of [[x0+.12,(x0+x1)/2-.1],[(x0+x1)/2+.1,x1-.12]]){const n0=RZ1-1.45*sz,f0=RZ1-4.6*sz,dn=(RZ1-n0)*sx,df=(RZ1-f0)*sx;
       B.glow.quad([a+dn,.012,n0],[b+dn,.012,n0],[b+df,.012,f0],[a+df,.012,f0],[s,s,bgK(s,.45),bgK(s,.45)])}}
   winF(-11.6,-7.4,1.45,5.4,0);winF(-6.8,-2.6,1.45,5.4,.33);winF(2.2,6.4,1.45,5.4,.62);winF(7,11.2,1.45,5.4,.15);
   /* 앞 벽 가운데: 유리 출입문 (글자 없음) */
-  winF(-1.5,1.5,.06,3.0,.5);for(const x of [-.12,.12])B.flat.rzb(x-.028,.9,x+.028,1.4,RZ1-.07,C(P.accent));
+  winF(-1.5,1.5,.06,3.0,.5);
+  {const mt=C(0xd9d2cc),mtD=C(0x8d8494),z=RZ1-.075;B.flat.rzb(-.09,.06,.09,3.0,z,frame);
+    for(const s of [-1,1]){const a=Math.min(s*.09,s*1.45),b=Math.max(s*.09,s*1.45);B.flat.rzb(a,.08,b,.4,z-.004,mtD);B.flat.rzb(a,.4,b,.44,z-.005,mt);B.flat.rzb(a,1.3,b,1.36,z-.004,C(P.cream));
+      B.flat.rzb(s*.24-.03,.86,s*.24+.03,1.66,z-.02,mt);for(const y of [.9,1.58])B.flat.rzb(s*.17-.09,y,s*.17+.09,y+.04,z-.012,mtD)}}
 
   /* ===== 클라이밍 벽 ===== */
   const wc=C(P.wall),F=P.feat.map(C),W=WALL_X0,E=WALL_X1,TOP=WALL_H;
@@ -2524,11 +2603,11 @@ function buildGym(){
   const KINDS=['jug','crimp','sloper','pinch','blob'];
   /* 게임 루트 4줄: 크고 선명한 한 가지 색, START → 같은 색 줄 → TOP */
   for(const p of PROBLEMS){const rc=C(p.color);let i=0;
-    for(let y=.86;y<WALL_H-.72;y+=.4,i++){const x=p.x+(i%2?1:-1)*rr(.07,.3),yy=y+rr(-.05,.05),k=KINDS[(i*2+(R()*2|0))%5],s=rr(.12,.15)*(k==='pinch'||k==='sloper'?.95:1);
+    for(let y=.99;y<3.72;y+=.385,i++){const x=p.x+(i%2?1:-1)*rr(.07,.3),yy=y+rr(-.05,.05),k=KINDS[(i*2+(R()*2|0))%5],s=rr(.12,.15)*(k==='pinch'||k==='sloper'?.95:1);
       if(R()<.7)chalk(x+rr(-.12,.12),yy+rr(-.05,.16),rr(.16,.3));
       hold(k,x,yy,s,rc,{ink:.018,bolt:1});if(R()<.55)chalk(x+rr(-.04,.04),yy+s*.55,s*.8,D+s*1.25)}
     hold('jug',p.x,WALL_H-.34,.205,rc,{ink:.022,bolt:1,rz:0});chalk(p.x+.05,WALL_H-.3,.34);
-    hold('chip',p.x-.3,.68,.07,rc,{ink:.012});hold('chip',p.x+.22,.7,.065,rc,{ink:.012});
+    hold('chip',p.x-.11,.66,.065,rc,{ink:.012});hold('chip',p.x+.2,.68,.06,rc,{ink:.012});
     chalk(p.x-.2,1.25,.4);chalk(p.x+.35,2.1,.26)}
   /* 장식 문제: 루트 사이에, 색을 눌러 조용하게 (한 문제 = 한 색) */
   {const deco=P.deco.map(C),lanes=[[-14.9,0],[-13.75,3],[-10.05,1],[-9.0,5],[-7.6,2],[-3.95,4],[-2.75,6],[-1.45,0],[2.75,1],[3.75,5],[5.55,3],[9.35,2],[10.55,6],[11.45,4],[12.45,1]];
@@ -2553,8 +2632,8 @@ function buildGym(){
       q.fillStyle=col;q.fillRect(0,0,cw,ch);q.fillStyle='#fff8ee';q.fillRect(7,7,cw-14,ch-14);q.fillStyle='#1a0f24';q.textAlign='center';q.textBaseline='middle';q.font=`${size}px 'Black Han Sans',sans-serif`;q.fillText(txt,cw/2,ch/2+3);return new T.CanvasTexture(c)};
     for(const p of PROBLEMS){
       sign(tag('TOP',.56,.25,144,66,46,p.css),.56,.25,p.x,WALL_H-.69,D+.02);
-      sign(tag(p.grade,.42,.23,120,66,46,p.css),.42,.23,p.x+.55,.77,D+.02);
-      sign(tag('START',.66,.23,184,66,44,p.css),.66,.23,p.x-.6,.77,D+.02)}}
+      sign(tag(p.grade,.42,.23,120,66,46,p.css),.42,.23,p.x+.58,.73,D+.02);
+      sign(tag('START',.66,.23,184,66,44,p.css),.66,.23,p.x-.69,.73,D+.02)}}
 
   /* ===== 옆 벽 소품 ===== */
   /* 락커 (위치·크기 그대로) */
@@ -2565,47 +2644,62 @@ function buildGym(){
     band(RX1-1.05,zs[zs.length-1]-.45,RX1,zs[2]+.45,.011,'x1')}
   /* 이용 수칙·난이도표 */
   {const po=textTex(['1. 낙하 구역 매트에 앉지 마세요','2. 초크는 버킷 안에서 바르세요','3. 남의 루트에 붙지 마세요','4. 요청 없는 훈수 금지','5. 짐은 락커에, 락커는 잠그기'],400,420,{bg:'#fbf5ee',fg:'#23162f',head:'센터 이용 수칙',headBg:P.headCss,y0:110,lh:60});
-    box3(RX1-.02,3,-6.2,.03,2.02,1.92,woodD);sign(po,1.8,1.9,RX1-.045,3,-6.2,-Math.PI/2);
+    hbox('r',RX1-.02,3,-6.2,.03,2.02,1.92,woodD);sign(po,1.8,1.9,RX1-.045,3,-6.2,-Math.PI/2);
     const gc=textTex(['V2  노랑','V4  초록','V5  보라','V7  핑크'],300,380,{bg:'#fbf5ee',fg:'#23162f',head:'난이도표',headBg:P.headCss,y0:120,lh:62,font:"700 30px 'Noto Sans KR',sans-serif"});
-    box3(RX1-.02,3,-8.1,.03,1.62,1.32,woodD);sign(gc,1.2,1.5,RX1-.045,3,-8.1,-Math.PI/2)}
-  /* 출입문 + EXIT */
-  {const zc=(DOOR.z0+DOOR.z1)/2,w=DOOR.z1-DOOR.z0;box3(RX1-.04,1.28,zc,.08,2.56,w+.14,frame);
-    for(const s of [-1,1]){box3(RX1-.09,1.25,zc+s*w/4,.03,2.42,w/2-.08,0x8fb6c9);box3(RX1-.11,1.1,zc+s*.12,.03,.5,.05,C(P.accent))}
+    hbox('r',RX1-.02,3,-8.1,.03,1.62,1.32,woodD);sign(gc,1.2,1.5,RX1-.045,3,-8.1,-Math.PI/2)}
+  /* 출입문 + EXIT: 유리 두 짝 (너머로 거리), 알루미늄 손잡이·아랫판·유리 띠 */
+  {const zc=(DOOR.z0+DOOR.z1)/2,w=DOOR.z1-DOOR.z0,lw=w/2-.04,mt=C(0xd9d2cc),mtD=C(0x8d8494),X=RX1-.085,GL=new BgBatch();
+    box3(RX1-.035,1.3,zc,.07,2.6,w+.18,frame,{ink:.014});
+    for(const s of [-1,1]){const c=zc+s*w/4,a=c-lw/2+.09,b=c+lw/2-.09,u=s<0?.08:.34;
+      GL.rxn(a,b,.44,2.36,X,[.88,.93,.98],[[u,0],[u+.17,0],[u+.17,.86],[u,.86]]);
+      for(const e of [-1,1])box3(RX1-.1,1.25,c+e*(lw/2-.045),.045,2.42,.09,frame);
+      box3(RX1-.1,2.41,c,.045,.1,lw,frame);box3(RX1-.095,.24,c,.04,.4,lw-.18,mtD);box3(RX1-.11,.45,c,.04,.04,lw-.18,mt);
+      SIDES.r.flat.rxn(a,b,1.28,1.35,X-.012,C(P.cream));SIDES.r.flat.rxn(a,b,1.38,1.4,X-.012,C(P.cream));
+      box3(RX1-.155,1.28,zc+s*.19,.035,.8,.045,mt,{ink:.008});for(const y of [.94,1.62])box3(RX1-.13,y,zc+s*.19,.05,.035,.035,mtD)}
+    box3(RX1-.1,2.52,zc,.06,.09,w*.55,mtD,{ink:.008});
+    {const m=GL.mesh(M.sky,g);if(m)sideM.r.push(m)}
+    /* 문 앞 발매트 (납작) */
+    B.deco.floor(RX1-1.45,DOOR.z0+.2,RX1-.2,DOOR.z1-.2,.008,bgK(C(P.ink),1.6));B.deco.floor(RX1-1.34,DOOR.z0+.31,RX1-.31,DOOR.z1-.31,.01,bgK(C(P.feat[2]),.72));
+    for(let k=0;k<6;k++)B.deco.floor(RX1-1.2+k*.15,DOOR.z0+.45,RX1-1.15+k*.15,DOOR.z1-.45,.012,bgK(C(P.feat[2]),.9));
     sign(textTex(['EXIT 출구'],256,72,{bg:'#177a55',fg:'#e6fff1',font:"44px 'Black Han Sans',sans-serif",y0:54,x:26}),1.4,.4,RX1-.05,2.85,zc,-Math.PI/2);band(RX1-.9,DOOR.z0,RX1,DOOR.z1,.011,'x1')}
   /* 화장실 문 */
   {box3(RX0+.04,1.18,TOILET_Z,.07,2.36,1.44,woodD);box3(RX0+.075,1.15,TOILET_Z,.03,2.3,1.3,bgK(indigo,1.15));box3(RX0+.11,1.05,TOILET_Z+.45,.04,.09,.09,C(P.accent));
     sign(textTex(['🚻 화장실'],256,76,{bg:'#fbf5ee',fg:'#23162f',font:"46px 'Black Han Sans',sans-serif",y0:58,x:30}),1.2,.36,RX0+.11,2.62,TOILET_Z,Math.PI/2)}
-  /* 창 아래 긴 벤치 + 초크백 + 말아 둔 스트레칭 매트 (벽에 붙여 걷는 자리 밖) */
-  {box3(RX0+.24,.42,-2.6,.42,.09,3.6,wood,{ink:.012});for(const z of [-4.2,-2.6,-1])box3(RX0+.24,.2,z,.34,.38,.08,woodD);band(RX0,-4.5,RX0+.75,-.7,.012,'x0');
-    const bag=new T.CylinderGeometry(.11,.09,.2,8);for(const [z,c] of [[-3.7,plum],[-3.35,olive],[-1.5,indigo]]){shape(bag,RX0+.22,.56,z,1,c,{ink:.008});shape(bag,RX0+.22,.665,z,1,C(P.cream),{sx:.9,sy:.12,sz:.9})}
-    const roll=new T.CylinderGeometry(.11,.11,.72,10);[[0,plum],[1,C(P.accent)],[2,indigo],[3,olive]].forEach(([i,c])=>shape(roll,RX0+.16+(i%2)*.17,.37+(i>1?.06:0),2.05+i*.11-(i%2)*.04,1,c,{ink:.008,rx:(i-1.5)*.03,rz:(i%2?.08:-.06)}));
-    box3(RX0+.26,.14,2.2,.44,.26,.62,woodD,{ink:.012})}
+  /* 창 아래 스트레칭 자리: 펼친 매트 (납작) + 벽 걸이대에 초크백·브러시 (벽에 붙임, 걷는 자리를 안 막음) */
+  {const flatMat=(z0,z1,col)=>{B.deco.floor(RX0+.14,z0,RX0+1.36,z1,.008,bgK(col,.62));B.deco.floor(RX0+.19,z0+.05,RX0+1.31,z1-.05,.012,col);B.deco.floor(RX0+.19,z0+.05,RX0+1.31,z0+.28,.014,bgK(col,1.22))};
+    flatMat(-4.35,-2.7,bgK(indigo,.92));flatMat(-2.5,-.85,bgK(olive,.82));flatMat(1.95,3.6,bgK(plum,.82));
+    box3(RX0+.035,2.34,2.82,.07,.11,1.66,woodD,{ink:.012});const bag=new T.CylinderGeometry(.11,.085,.21,9),ring=new T.CylinderGeometry(.115,.115,.035,9);
+    [[2.18,plum],[2.6,olive],[3.02,indigo]].forEach(([z,c])=>{box3(RX0+.09,2.2,z,.02,.16,.02,frame);shape(bag,RX0+.12,2.03,z,1,c,{ink:.009});shape(ring,RX0+.12,2.14,z,1,C(P.cream))});
+    for(const [z,c] of [[3.38,C(P.accent)],[3.55,C(P.cream)]]){box3(RX0+.085,2.05,z,.03,.46,.04,wood,{ink:.007});box3(RX0+.09,1.79,z,.06,.1,.09,c,{ink:.007})}}
   /* 카운터 */
   {const x=RX1-2;box3(x,.525,.5,.8,1.05,2.1,bgK(plum,1.0),{ink:.016});box3(x,1.09,.5,.98,.08,2.28,wood,{ink:.012});for(let i=0;i<9;i++)box3(x-.41,.5,-.45+i*.237,.025,.92,.11,wood);
     box3(x+.05,1.24,.05,.05,.24,.34,0x2a2238,{ink:.008});shape(new T.CylinderGeometry(.07,.06,.14,8),x-.1,1.2,1.15,1,C(P.cream),{ink:.007});
     sign(textTex(['카운터'],256,68,{bg:'#2e1f40',fg:'#fff8ee',font:"44px 'Black Han Sans',sans-serif",y0:52,x:66}),1.2,.32,x-.445,.75,.5,-Math.PI/2);blob(x,.5,1.7,3.1,.012)}
-  /* 암벽화 선반 */
-  {const shelf=(x,y0,z,len,along)=>{const bx=along?len:.4,bz=along?.4:len;box3(x,y0+.56,z,bx,1.12,bz,woodD,{ink:.012});
-      for(let r=0;r<3;r++){const y=y0+.07+r*.36;box3(x-(along?0:.03),y,z-(along?.03:0),bx,.035,bz,wood);
-        for(let k=0;k<Math.floor(len/.42);k++){const u=-len/2+.26+k*.42,col=C(rp(P.shoes));
-          for(const s of [-.075,.075]){const sx=along?x+u+s:x-.19,sz=along?z-.2:z+u+s;box3(sx,y+.075,sz,along?.11:.25,.09,along?.25:.11,col,{ink:.007});box3(sx,y+.028,sz,along?.12:.26,.025,along?.26:.12,0x1a1024)}}}};
-    shelf(RX1-.22,0,7.2,1.7,false);band(RX1-.9,6.2,RX1,8.2,.012,'x1');
-    shelf(-14.6,0,RZ1-.2,2.6,true);shelf(12.6,0,RZ1-.2,2.2,true);blob(-14.6,RZ1-.3,3.1,.9,.012);blob(12.6,RZ1-.3,2.7,.9,.012)}
+  /* 암벽화: 앞 벽은 얕은 진열 선반(머리 높이), 출구 옆은 낮은 신발장 */
+  {let hang='f';const SH=bgShoe(),soleC=C(0x2a1c36),pair=(x,y,z,ry,col,len)=>{const c=Math.cos(ry),sn=-Math.sin(ry),cc=C(col),strap=col===0xf3e3d3?C(P.kick):C(P.cream);
+      for(const u of [-len*.56,len*.56]){const px=x+c*u,pz=z+sn*u;hshape(hang,SH.upper,px,y,pz,len,cc,{ry,ink:.009});hshape(hang,SH.sole,px,y,pz,len,soleC,{ry,flat:true});hshape(hang,SH.strap,px,y,pz,len,strap,{ry,flat:true})}};
+    for(const [x,len] of [[-14.6,2.6],[12.6,2.3]]){HUNG.f.flat.rzb(x-len/2,1.3,x+len/2,2.62,RZ1-.012,bgK(woodD,.86));
+      for(let r=0;r<3;r++){const y=1.36+r*.42;hbox('f',x,y,RZ1-.085,len,.04,.14,wood,{ink:.009});
+        const n=Math.floor(len/.64);for(let k=0;k<n;k++)pair(x+(k-(n-1)/2)*.62,y+.022,RZ1-.085,0,rp(P.shoes),.265)}
+      for(const e of [-1,1])hbox('f',x+e*(len/2+.03),1.96,RZ1-.085,.05,1.34,.15,woodD,{ink:.01});hbox('f',x,2.66,RZ1-.09,len+.14,.06,.17,woodD,{ink:.01})}
+    hang='';{const x=RX1-.13,z=7.2;box3(RX1-.03,.56,z,.05,1.12,1.7,bgK(woodD,.8));
+      for(const y of [.04,.4,.76,1.12])box3(x,y,z,.24,.035,1.7,wood,{ink:.008});for(const e of [-1,1])box3(x,.58,z+e*.86,.24,1.12,.04,woodD,{ink:.008});
+      for(let r=0;r<3;r++)for(const dz of [-.42,.42])pair(x,.06+r*.36,z+dz,Math.PI/2,rp(P.shoes),.27);band(RX1-.6,6.2,RX1,8.2,.012,'x1')}}
   /* 정수기 */
   {box3(RX0+.4,.55,7.9,.4,1.1,.4,0xeee6dc,{ink:.012});box3(RX0+.61,.78,7.9,.03,.18,.22,0x2a2238);
     const jc=new T.MeshLambertMaterial({color:0x9cc8ee,transparent:true,opacity:.8});const jug=new T.Mesh(new T.CylinderGeometry(.16,.16,.38,12),jc);jug.position.set(RX0+.4,1.3,7.9);g.add(jug);sideM.l.push(jug);blob(RX0+.45,7.9,.9,.9,.012)}
   /* 화분 (구석) */
   {const pot=new T.CylinderGeometry(.27,.2,.46,10),leaf=new T.IcosahedronGeometry(1,0),lc=[C(0x6f8f55),C(0x557a52),C(0x86a062)];
-    for(const [px,pz] of [[RX0+.6,8.5],[RX1-1.1,8.5],[-2.1,8.62],[2.1,8.62],[RX0+.42,.35]]){shape(pot,px,.23,pz,1,C(P.pot),{ink:.012});
-      for(let i=0;i<9;i++){const a=i*2.4,r=.06+.2*R(),y=.58+i*.085;shape(leaf,px+Math.cos(a)*r,y,pz+Math.sin(a)*r*.7,1,lc[i%3],{sx:.1,sy:.27,sz:.035,rx:Math.sin(a)*.5,ry:-a,rz:Math.cos(a)*.55,ink:.006})}
+    for(const [px,pz] of [[RX0+.34,8.7],[RX1-.34,8.7]]){shape(pot,px,.23,pz,1,C(P.pot),{ink:.012});
+      for(let i=0;i<9;i++){const a=i*2.4,r=.05+.14*R(),y=.58+i*.085;shape(leaf,px+Math.cos(a)*r,y,pz+Math.sin(a)*r*.6,1,lc[i%3],{sx:.1,sy:.27,sz:.035,rx:Math.sin(a)*.5,ry:-a,rz:Math.cos(a)*.55,ink:.006})}
       blob(px,pz,.95,.95,.012)}}
   /* 앞쪽 라운지 러그 (납작, 벤치 밑) + 벤치 */
   {const ring=(r0,r1,col,y)=>{for(let i=0;i<40;i++){const a=i/40*6.283,b=(i+1)/40*6.283,p=(r,t)=>[14+Math.cos(t)*r*1.35,y,6.35+Math.sin(t)*r*.82];B.flat.quad(p(r0,a),p(r0,b),p(r1,b),p(r1,a),col)}};
-    ring(0,2.05,bgK(olive,1.1),.008);ring(1.6,1.74,C(P.cream),.009);ring(2.05,2.14,C(P.ink),.009);
+    ring(0,2.05,bgK(indigo,.78),.008);ring(1.6,1.72,bgK(C(P.cream),.8),.009);ring(.55,.62,bgK(indigo,1.12),.009);ring(2.05,2.14,C(P.ink),.009);
     box3(14,.45,6.5,2.6,.11,.52,wood,{ink:.014});box3(13,.22,6.5,.1,.45,.42,woodD,{ink:.01});box3(15,.22,6.5,.1,.45,.42,woodD,{ink:.01});blob(14,6.5,3.1,1,.012)}
   /* 오른쪽 벽 시계 */
-  {const disc=new T.CylinderGeometry(.42,.42,.05,20);shape(disc,RX1-.04,3.6,.5,1,frame,{rz:Math.PI/2,flat:true});shape(disc,RX1-.07,3.6,.5,1,[1,.97,.93],{sx:.86,sy:.5,sz:.86,rz:Math.PI/2,flat:true});
-    box3(RX1-.095,3.7,.5,.01,.24,.035,frame);box3(RX1-.095,3.6,.58,.01,.035,.18,frame)}
+  {const disc=new T.CylinderGeometry(.42,.42,.05,20);hshape('r',disc,RX1-.04,3.6,.5,1,frame,{rz:Math.PI/2,flat:true});hshape('r',disc,RX1-.07,3.6,.5,1,[1,.97,.93],{sx:.86,sy:.5,sz:.86,rz:Math.PI/2,flat:true});
+    hbox('r',RX1-.095,3.7,.5,.01,.24,.035,frame);hbox('r',RX1-.095,3.6,.58,.01,.035,.18,frame)}
 
   /* ===== 벽 왼쪽 끝: 브러시 랙 · 초크 버킷 ===== */
   {box3(WALL_X0-.6,.35,WALL_Z+.4,.55,.7,.28,woodD,{ink:.014});const rod=new T.CylinderGeometry(.022,.022,.55,6);
@@ -2626,10 +2720,13 @@ function buildGym(){
   addDecor(g,M,B,box3,blob);
 
   if(XMAS){// 🎄 크리스마스: 트리 · 벽 위 전구 · 선물 상자
-    const tr=new T.Group();tr.position.set(RX1-2.6,0,RZ1-2.2);g.add(tr);
+    const tr=new T.Group();tr.position.set(RX1-2.15,0,RZ1-1.5);g.add(tr);
     const tb=new BgBatch(),ti=new BgBatch(),id=new T.Matrix4(),tc=C(P.tree3),bc=P.xmas;
     tb.geo(boxG,bgM(0,.3,0,.3,.6,.3),C(0x6b4a34));
-    [[1.4,1.3,.9],[1.1,1.1,1.8],[.8,.9,2.6]].forEach(([r,h,y],i)=>{const cg=new T.ConeGeometry(r,h,11),m=bgM(0,y,0);tb.geo(cg,m,bgK(tc,1+i*.1));ti.ink(cg,m,.022,ink(tc,.62))});
+    [[1.4,1.05,.8],[1.17,.95,1.42],[.92,.86,2.04],[.64,.8,2.66]].forEach(([r,h,y],i)=>{const cg=new T.ConeGeometry(r,h,16),P3=cg.attributes.position;
+      for(let k=0;k<P3.count;k++){const px=P3.getX(k),pz=P3.getZ(k),py=P3.getY(k);if(py<-h/2+.01&&Math.hypot(px,pz)>r*.5&&(Math.round(Math.atan2(pz,px)/(Math.PI/8))&1))P3.setXYZ(k,px*.8,py+.13,pz*.8)}
+      const m=bgM(0,y,0,1,1,1,0,i*.39,0);tb.geo(cg,m,bgK(tc,1+i*.1));ti.ink(cg,m,.022,ink(tc,.62))});
+    for(let k=0;k<64;k++){const t=k/64,a=t*14,y=.62+t*2.15,r=(1.3-t*1.08)*.93;tb.geo(new T.OctahedronGeometry(.045),bgM(Math.cos(a)*r,y,Math.sin(a)*r),C(k%2?0xffd66b:0xfff3e4),true)}
     tb.geo(new T.OctahedronGeometry(.22),bgM(0,3.25,0),C(P.accent),true);
     for(let k=0;k<18;k++){const a=k*2.4,y=.7+k*.13,r=1.25-y*.38;tb.geo(new T.IcosahedronGeometry(.085,0),bgM(Math.cos(a)*r,y,Math.sin(a)*r),C(bc[k%5]))}
     for(let k=0;k<4;k++){const x=rand(-1.2,1.2),z=rand(.6,1.4),m=bgM(x,.18,z,.45,.35,.45);tb.geo(boxG,m,C(bc[k%5]));ti.ink(boxG,m,.012,ink(C(bc[k%5]),.62));tb.geo(boxG,bgM(x,.37,z,.47,.06,.08),C(0xfff8ee),true)}
@@ -2640,7 +2737,7 @@ function buildGym(){
     g.userData.xlights=lb.map(b=>b.mesh(lm,g));
     B.line.rz(WALL_X0,WALL_H+.2,WALL_X1,WALL_H+.212,WALL_Z+.36,C(P.ink));
     /* 카메라를 가리면 NPC처럼 흐리게 (보스 VS 카메라가 트리 뒤에 서면 화면 40%가 초록 원뿔이었음, p3 시각 M3) */
-    g.userData.xtree={pos:tr.position,m:{mats:[tm,tim],root:tr,s:2.2}};blob(RX1-2.6,RZ1-2.2,3.4,3.4,.014)}
+    g.userData.xtree={pos:tr.position,m:{mats:[tm,tim],root:tr,s:2.2}};blob(RX1-2.15,RZ1-1.5,3.2,3.2,.014)}
 
   /* ===== 천장 (쿼터뷰·등반 중엔 숨김): 짙은 자두색 + 원목 보 + 라인 조명 ===== */
   {const cc=C(P.ceil);B.top.quad([RX0,7,WALL_Z],[RX1,7,WALL_Z],[RX1,7,RZ1],[RX0,7,RZ1],cc);
@@ -2653,6 +2750,7 @@ function buildGym(){
       /* 매트 위 조명 웅덩이 */
       const c=bgK(sun,.075),n=[0,0,0];for(let i=0;i<20;i++){const a=i/20*6.283,b=(i+1)/20*6.283;B.glow.tri([lx,.068,-6.6],[lx+Math.cos(b)*2,.068,-6.6+Math.sin(b)*1.5],[lx+Math.cos(a)*2,.068,-6.6+Math.sin(a)*1.5],c,n,n)}}}
 
+  g.userData.hung={f:[],r:[]};for(const s of ['f','r'])for(const k of ['flat','ink']){const m=HUNG[s][k].mesh(M[k],g);if(m)g.userData.hung[s].push(m)}
   for(const k of ['floor','mat','wall','flat','deco','ink','sky','line','ao','chalk','glow']){const m=B[k].mesh(M[k],g);if(m&&(k==='line'||k==='ao'||k==='chalk'||k==='glow'))m.renderOrder=k==='glow'?2:0}
   for(const m of [B.top.mesh(M.flat,g),B.topInk.mesh(M.ink,g)])if(m)g.userData.top.push(m);
   for(const s in SIDES)for(const k of ['flat','ink','ao']){const m=SIDES[s][k].mesh(M[k],g);if(m)sideM[s].push(m)}
@@ -2694,8 +2792,8 @@ function addDecor(g,M,B,box3,blob){
    q.font=F;const lw=Math.ceil(q.measureText(line).width);ac.width=lw*2;ac.height=80;
    q.fillStyle=P.adBg;q.fillRect(0,0,ac.width,80);q.fillStyle=P.accentCss;q.fillRect(0,0,ac.width,4);q.fillRect(0,76,ac.width,4);
    q.font=F;q.textBaseline='middle';q.fillStyle='#fbefdc';q.fillText(line,0,42);q.fillText(line,lw,42);
-   const tx=new T.CanvasTexture(ac);const W=WALL_X1-WALL_X0;tx.wrapS=T.RepeatWrapping;tx.repeat.set(W/.34/(ac.width/80),1);tx.anisotropy=4;
-   const strip=new T.Mesh(new T.PlaneGeometry(W,.34),new T.MeshBasicMaterial({map:tx}));strip.position.set((WALL_X0+WALL_X1)/2,.3,WALL_Z+.19);g.add(strip)}
+   const tx=new T.CanvasTexture(ac);const W=WALL_X1-WALL_X0;tx.wrapS=T.RepeatWrapping;tx.repeat.set(W/.46/(ac.width/80),1);tx.anisotropy=4;
+   const strip=new T.Mesh(new T.PlaneGeometry(W,.46),new T.MeshBasicMaterial({map:tx}));strip.position.set((WALL_X0+WALL_X1)/2,.3,WALL_Z+.19);g.add(strip)}
   const sign=new T.Mesh(new T.PlaneGeometry(6.4,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:true}));sign.position.set(-1.5,5.05,WALL_Z+.05);g.add(sign);SIGN=sign;
   // 홍보 현수막 (간판 양옆) — 등록된 홍보가 없으면 센터 포스터
   {const mkBanner=x=>{const c=document.createElement('canvas');c.width=1024;c.height=240;const tx=new T.CanvasTexture(c);
@@ -6509,6 +6607,7 @@ function frame(now){
   if(S)S.adt=0;if(running)update(dt);
   if(S){if(running){syncScene();if(S.p&&S.p.m){S.p.m.root.updateMatrixWorld(true);updTrails(dt)}}updFX(Math.min(.05,dt));updGhosts(Math.min(.05,dt));updateCamera(dt);if(TESTHOOK){if(window.__camOv){const o=window.__camOv();if(o){camera.position.set(o.p[0],o.p[1],o.p[2]);camera.lookAt(o.l[0],o.l[1],o.l[2]);if(o.fov){camera.fov=o.fov;camera.updateProjectionMatrix()}}}if(window.__hideFX)for(const f of FX)f.m.visible=false}}else{camera.position.set(Math.sin(now/4000)*6,3.2,4);camera.lookAt(0,2,WALL_Z)}
   updSnow(Math.min(.05,dt),now);
+  bgCut();
   camCutaway();
   renderer.render(scene,camera);
   if(hlReq&&S&&running){hlReq.delay-=dt;if(hlReq.delay<=0)grabHighlight()}
