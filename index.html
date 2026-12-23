@@ -2898,7 +2898,7 @@ const HP_FILE=/[?&]tee=0(&|$)/.test(location.search)?'hero_p_notee.bin':'hero_p.
 const HERO_SEL=(/[?&]hero=(1|2|3|old)(?=&|$)/.exec(location.search)||[])[1]||(/[?&]tee=0(&|$)/.test(location.search)?'old':'1');   /* ?tee=0(탱크톱 비교)은 지금까지의 주인공에만 있음 */
 let hpSet;const hpIn=new Promise(r=>hpSet=r);
 const hpReady=new Promise(res0=>{const res=()=>{hpSet();res0()};setTimeout(res0,4000);const old=()=>loadHP(HP_FILE,o=>{if(o)HP=o;res()});
-  if(HERO_SEL==='old')old();else loadHC('hero_c'+HERO_SEL+'.bin',o=>{if(o){HP=o;res()}else old()})});
+  if(HERO_SEL==='old')old();else loadHC('hero_c'+HERO_SEL+'.bin?v=2',o=>{if(o){HP=o;res()}else old()})});
 /* 주인공 동작 클립(hero_anim.bin): 실제 모션 데이터를 v2 리그에 입힌 것. 없거나 늦게 오면 예전 주인공(손으로 짠 자세) 그대로 */
 let HA=null,HAfail=false;   /* HAfail: 클립 파일이 확실히 실패(없음·깨짐). 늦게 오는 중이면 false */
 let haLate=false;   /* 4초 안에 결론이 안 났는데 그 뒤에 실패가 확정되면 그때 v1 을 받음 (p3 tech minor-C) */
@@ -3454,6 +3454,15 @@ function hcArmIK(H,ua,target,P){const fa=ua+1,hd=ua+2,S=P[ua],E=P[fa],W=P[hd];
   _k2.copy(W).sub(S).normalize();_k5.copy(target).sub(S).normalize();_kq.setFromUnitVectors(_k2,_k5);hcTurn([ua,fa,hd],_kq);
   E.sub(S).applyQuaternion(_kq).add(S);W.sub(S).applyQuaternion(_kq).add(S);
   HL[ua].copy(HG[H.par[ua]]).invert().multiply(HG[ua]);HL[fa].copy(HG[ua]).invert().multiply(HG[fa]);HL[hd].copy(HG[fa]).invert().multiply(HG[hd])}
+/* 시선 (보이는 모습만): 대기·달리기·대시 같은 클립은 머리를 7~15° 치켜들고 있어 새 얼굴이 하늘을 보는 것처럼 보임 → 치켜든 만큼만 눌러 턱을 살짝 당김.
+   내려다보는 자세는 그대로. 벽 타기(홀드를 올려다봄)·맞기·날아감·쓰러짐·점프·낙하·공중제비(난타의 뒤집기 포함)는 원래 연기 그대로. 승리 포즈는 살짝 든 턱까지는 남김.
+   자세의 연속 함수이고 클립 섞기를 그대로 거치므로 한 프레임에 튀지 않음. 판정(lb)은 건드리지 않음 */
+const HC_HEADFREE=/^(climb|hurt|knockback|death|jump|fall|flip|flurry)/,HC_CHIN=-4,HC_CHIN_WIN=8,HC_CHIN_K=.12;   /* 목표 각(도, + = 위), 그보다 든 만큼은 12%만 남김 */
+const _gu=new T.Vector3(),_gf=new T.Vector3(),_ga=new T.Vector3(),_gq=new T.Quaternion();
+function hcLevelHead(q,chin){_gu.set(0,1,0).applyQuaternion(q);const up=hcS(.35,.75,_gu.y);if(up<=0)return;   /* 머리가 뒤집히는 중(난타의 텀블)에는 손대지 않음 */
+  _gf.set(0,0,1).applyQuaternion(q);const over=Math.asin(Math.max(-1,Math.min(1,_gf.y)))-chin*Math.PI/180;if(over<=0)return;
+  _ga.set(_gf.z,0,-_gf.x).normalize();   /* 위 × 앞: 이 축으로 + 돌리면 고개가 내려감 */
+  q.premultiply(_gq.setFromAxisAngle(_ga,over*(1-HC_CHIN_K)*up))}
 /* src = 예전 리그 클립 자세(79: 엉덩이 위치 + 19관절 회전) → out = 새 리그 자세 [뼈마다 회전 4, 그다음 뼈마다 위치 3] */
 function hcPose(H,src,c,t,out){const name=c?c.n:'idle',n=H.names.length;
   /* 1) 예전 리그 FK: HQ=전역 회전, HP3=전역 위치 */
@@ -3464,6 +3473,7 @@ function hcPose(H,src,c,t,out){const name=c?c.n:'idle',n=H.names.length;
   let omin=9;for(const [b,o,r] of H.cO){_h1.copy(o).applyQuaternion(HQ[b]).add(HP3[b]);omin=Math.min(omin,_h1.y-r)}
   /* 2) 새 리그 전역 회전 = 예전 전역 × C (몸통·목·머리는 C=항등: 모델 자기 모양 유지), 쇄골은 일부만 */
   for(let i=0;i<19;i++){if(i===5||i===9){_hq.copy(HQ[2]).invert().multiply(HQ[i]);_hq2.identity().slerp(_hq,HC_CLAV);HG[i].copy(HG[2]).multiply(_hq2)}else HG[i].copy(HQ[i]).multiply(H.C[i])}
+  if(!HC_HEADFREE.test(name))hcLevelHead(HG[4],name==='win'?HC_CHIN_WIN:HC_CHIN);
   const air=name.startsWith('climb')?1:hcS(.06,.40,omin);let md=HC_MOD[name]||HC_MOD.def;   /* 벽에서는 발 디딤 높이 맞춤 없음: 다리 자세를 바꿔도 몸 높이가 예전 그대로 (차기 시작에 골반이 11cm 튀지 않게) */
   if(md.g){const mix=(g,a)=>[g[0]+(a[0]-g[0])*air,g[1]+(a[1]-g[1])*air];md=Object.assign({},md,{th:mix(md.g.th,md.th),kn:mix(md.g.kn,md.kn)})}   /* g = 땅에 선 동안의 한계: 착지 웅크림은 깊게 (발을 제자리에 두고도 골반이 안 들리게), 공중 동작은 그대로. air 로 이어지므로 끊기지 않음 */
   hcLegsRaw(H,air);hcModerate(H,md,air);if(name.startsWith('climb'))hcClimbLegs(H,name.startsWith('climbKick')?{th:name.endsWith('L')?13:16,k:Math.min(1,t/.06)*(1-hcS(.16,.34,t))}:null);else if(!HC_POUND.has(name)&&name!=='death')hcPlant(H,md);   /* 바닥 치기는 골반이 내려가야 손이 닿으므로 제외, 쓰러지기는 골반이 들리면 다리 놓기(브리지)가 되므로 제외 */
