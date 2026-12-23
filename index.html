@@ -6787,8 +6787,9 @@ function updSnow(dt,now){if(!snow)return;const a=snow.geometry.attributes.positi
 /* 폰 성능 자동 조절: 게임 중 3초 평균이 느리면 ① 회원 외곽선 끄기 → ② 화면 해상도 낮추기 (한 번씩만) */
 const PERF={acc:0,n:0,step:0};
 function perfWatch(raw){if(!S||S.demo||!running||document.hidden||raw>250)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<3000)return;
-  const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;if(avg<28||PERF.step>=2)return;PERF.step++;
-  if(PERF.step===1){if(typeof OUTLN!=='undefined')OUTLN.visible=false;bgLowPerf();if(npcKit)npcKit.setOutline(false)}else{renderer.setPixelRatio(1);resize()}}
+  const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;if(avg<40||PERF.step>=2)return;PERF.step++;   /* 40ms = 25fps 아래만. 저전력 모드 등 30fps 고정 기기는 그대로 */
+  if(PERF.step===1){bgLowPerf();renderer.setPixelRatio(Math.min(1.2,window.devicePixelRatio||1));resize()}   /* 먼저 해상도만: 캐릭터 외곽선을 끄면 주인공과 그림체가 달라 보임 */
+  else{if(typeof OUTLN!=='undefined')OUTLN.visible=false;if(npcKit)npcKit.setOutline(false);renderer.setPixelRatio(1);resize()}}
 /* 닌자 잔상: 주인공 복제본 몇 개를 반투명으로 남겨 '사삭' 순간이동 느낌 */
 /* 돌진(블링크) 이동 중에만 2~3개: 텍스처 없는 하늘색 단색, 더하기 합성, 0.35 → 0 (0.12초). 지금 주인공과 같은 리그로 만들고 뼈 수가 다르면 새로 */
 const GH=[];let ghMat=null,ghDepth=null;
