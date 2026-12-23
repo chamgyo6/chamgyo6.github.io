@@ -59,17 +59,31 @@ service cloud.firestore {
         && (resource == null || request.resource.data.best >= resource.data.best);
       allow delete: if false;
     }
-      // 접속 통계(개인정보 없음): stats/{날짜} = v(방문) u(오늘 첫 방문 기기) p(판 수). 한 번에 딱 1씩만 올릴 수 있음
-    function prevN(f) { return resource == null || !(f in resource.data) ? 0 : resource.data[f]; }
-    function nextN(f) { return f in request.resource.data ? request.resource.data[f] : 0; }
+    // 접속·플레이 통계(개인정보 없음): stats/{날짜}. 한 번에 딱 한 항목을 딱 1만 올릴 수 있음
+    //  v 방문 · u 오늘 첫 방문 기기 · p 판 수 · w2~w20 그 웨이브까지 간 판 · em 멘탈 붕괴 · ew 경고 3번 · eq 그만두기 · sh 공유 누름
+    // 바뀐 한 항목만 +1 인지 검사: 항목마다 더하고 빼는 식은 Firestore 규칙 계산 한도(1000)에 걸려 통계 전체가 거절될 수 있음
+    // 항목을 더할 때는 allInt · statStep · hasOnly 세 곳에 함께 (allInt 는 다른 칸이 소수로 바뀌는 것을 막음)
+    function allInt() {
+      let d = request.resource.data;
+      return d.get('v', 0) is int && d.get('u', 0) is int && d.get('p', 0) is int && d.get('w2', 0) is int && d.get('w3', 0) is int && d.get('w4', 0) is int && d.get('w5', 0) is int && d.get('w6', 0) is int && d.get('w8', 0) is int && d.get('w10', 0) is int && d.get('w15', 0) is int && d.get('w20', 0) is int && d.get('em', 0) is int && d.get('ew', 0) is int && d.get('eq', 0) is int && d.get('sh', 0) is int;
+    }
+    function step(k) {
+      return request.resource.data[k] is int
+        && request.resource.data[k] - (resource == null ? 0 : resource.data.get(k, 0)) == 1;
+    }
+    function statStep() {
+      let ch = request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys();
+      return ch.size() == 1 && allInt() && (ch.hasAny(['v']) && step('v') || ch.hasAny(['u']) && step('u') || ch.hasAny(['p']) && step('p') || ch.hasAny(['w2']) && step('w2')
+        || ch.hasAny(['w3']) && step('w3') || ch.hasAny(['w4']) && step('w4') || ch.hasAny(['w5']) && step('w5') || ch.hasAny(['w6']) && step('w6')
+        || ch.hasAny(['w8']) && step('w8') || ch.hasAny(['w10']) && step('w10') || ch.hasAny(['w15']) && step('w15') || ch.hasAny(['w20']) && step('w20')
+        || ch.hasAny(['em']) && step('em') || ch.hasAny(['ew']) && step('ew') || ch.hasAny(['eq']) && step('eq') || ch.hasAny(['sh']) && step('sh'));
+    }
     match /stats/{day} {
       allow read: if true;
       allow create, update: if request.auth != null
         && day.matches('20[0-9]{6}')
-        && request.resource.data.keys().hasOnly(['v', 'u', 'p'])
-        && nextN('v') is int && nextN('u') is int && nextN('p') is int
-        && nextN('v') >= prevN('v') && nextN('u') >= prevN('u') && nextN('p') >= prevN('p')
-        && (nextN('v') - prevN('v')) + (nextN('u') - prevN('u')) + (nextN('p') - prevN('p')) == 1;
+        && request.resource.data.keys().hasOnly(['v', 'u', 'p', 'w2', 'w3', 'w4', 'w5', 'w6', 'w8', 'w10', 'w15', 'w20', 'em', 'ew', 'eq', 'sh'])
+        && statStep();
       allow delete: if false;
     }
   }
