@@ -86,5 +86,69 @@ service cloud.firestore {
         && statStep();
       allow delete: if false;
     }
+
+    // ===== 개발자에게 한마디 (게임 후기·바라는 점) =====
+    // feedback: 새 글 만들기만 됨. 읽기·목록·고치기·지우기는 아무도 못 함 → 개발자만 Firebase 콘솔에서 봄 (콘솔은 규칙을 거치지 않음)
+    // 하루 3번: 문서 id = 날짜(KST) + '_' + uid + '_' + 0~2. 고치기·지우기가 안 되므로 그날은 더 못 만듦
+    // blocked/{uid}: 콘솔에서 만들면 그 기기의 새 글을 거절. fbstats/{날짜}: 그날 온 글 수 n (내용 없음)
+    function kstToday() {
+      let t = request.time + duration.value(9, 'h');
+      return t.year() * 10000 + t.month() * 100 + t.day();
+    }
+    function okFeedback(d, docId) {
+      let p = string(d.day) + '_' + request.auth.uid + '_';
+      return d.keys().hasOnly(['day', 'at', 'uid', 'nick', 'name', 'stars', 'kind', 'text', 'wave', 'score', 'view', 'ver', 'device'])
+        && d.keys().hasAll(['day', 'at', 'uid', 'nick', 'name', 'stars', 'kind', 'text', 'wave', 'score', 'view', 'ver', 'device'])
+        && d.day is int && d.day == kstToday()
+        && docId in [p + '0', p + '1', p + '2']
+        && d.at == request.time
+        && d.uid == request.auth.uid
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 300
+        && d.stars is int && d.stars >= 0 && d.stars <= 5
+        && d.kind in ['원하는 기능', '버그', '응원·후기', '기타']
+        && d.wave is int && d.wave >= 0 && d.wave <= 100000
+        && d.score is int && d.score >= 0 && d.score <= 999999999
+        && d.view in ['', '3인칭', '쿼터뷰']
+        && d.ver is string && d.ver.size() <= 20
+        && d.device in ['phone', 'PC'];
+    }
+    // 닉네임 칸은 내가 가진 랭킹 이름만(names/{이름}), 이름 칸의 '개발자'는 그 랭킹 이름 그대로일 때만
+    function okFeedbackName(d) {
+      return d.nick is string && d.nick.size() <= 12
+        && (d.nick == '' || (exists(/databases/$(database)/documents/names/$(d.nick))
+          && get(/databases/$(database)/documents/names/$(d.nick)).data.uid == request.auth.uid))
+        && d.name is string && d.name.size() <= 12
+        && (!d.name.matches('(?s).*개발자.*') || d.name == d.nick);
+    }
+    // 글과 그날 글 수는 한 번에 같이 써야 함 (글 없이 수만 올리기, 수 없이 글만 쓰기 둘 다 안 됨)
+    function countedUp(day) {
+      let c = /databases/$(database)/documents/fbstats/$(day);
+      return existsAfter(c) && getAfter(c).data.n > (exists(c) ? get(c).data.n : 0);
+    }
+    function newFeedback(day, slot) {
+      let f = /databases/$(database)/documents/feedback/$(day + '_' + request.auth.uid + '_' + slot);
+      return !exists(f) && existsAfter(f);
+    }
+    match /feedback/{docId} {
+      allow create: if request.auth != null
+        && !exists(/databases/$(database)/documents/blocked/$(request.auth.uid))
+        && okFeedback(request.resource.data, docId)
+        && okFeedbackName(request.resource.data)
+        && countedUp(string(request.resource.data.day));
+      allow read, update, delete: if false;
+    }
+    match /fbstats/{day} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && day == string(kstToday())
+        && request.resource.data.keys().hasOnly(['n'])
+        && request.resource.data.n is int
+        && request.resource.data.n == (resource == null ? 1 : resource.data.n + 1)
+        && (newFeedback(day, '0') || newFeedback(day, '1') || newFeedback(day, '2'));
+      allow delete: if false;
+    }
+    match /blocked/{id} {
+      allow read, write: if false;
+    }
   }
 }
