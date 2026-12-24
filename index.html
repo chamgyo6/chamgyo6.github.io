@@ -348,6 +348,39 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
   <div id="btns"><button id="bAct" aria-label="잡기"><b><svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13.5V6a1.4 1.4 0 0 1 2.8 0v5M11.8 10.5V4.4a1.4 1.4 0 0 1 2.8 0V11M14.6 11V5.6a1.4 1.4 0 0 1 2.8 0V12M17.4 12V8.6a1.4 1.4 0 0 1 2.8 0V15c0 3.8-2.8 6.8-6.8 6.8-2.6 0-4.4-1.2-5.9-3.2L3.6 14a1.6 1.6 0 0 1 2.5-2L9 14.5"/></g></svg></b><span>잡기</span></button><button id="bJump" aria-label="점프"><b><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10.5 12 5l6 5.5M6 16.5 12 11l6 5.5M5 21h14"/></g></svg></b><span>점프</span></button><button id="bAtk" aria-label="공격"><b><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5h3M1.5 12.5H5M2 16.5h3"/><path d="M8.5 7.5a2 2 0 0 1 2-2H19a3 3 0 0 1 3 3V13a6.5 6.5 0 0 1-6.5 6.5H13A4.5 4.5 0 0 1 8.5 15z"/><path d="M12.4 5.5v5.5M16.2 5.5v5.5M8.5 12.5h7.5a2 2 0 0 1 0 4h-3"/></g></svg></b><span>공격</span></button></div>
 </div>
 
+<!-- HERO-PICK v1 : 첫 화면 주인공 고르기 -->
+<style id="hero-pick-style">
+/* 세로 화면: 그림 칸 바닥 왼쪽에 한 줄로 겹쳐 놓음. 위·아래 여백의 합이 -높이라 시작 버튼들은 한 칸도 안 밀림. 소개 글은 그만큼 위로.
+   --hp-h 얼굴 높이 · --hp-d 그림 칸 아래로 내려 걸치는 길이(음수 = 칸 안쪽) · --hp-g 소개 글과의 틈 */
+#titleFirst{--hp-h:44px;--hp-w:40px;--hp-d:-6px;--hp-g:6px}
+#heroPick{position:relative;z-index:2;align-self:flex-start;display:flex;align-items:center;gap:6px;height:var(--hp-h);margin:calc(var(--hp-d) - var(--hp-h)) 0 calc(0px - var(--hp-d)) -3px}
+#heroPick[hidden]{display:none}
+#heroPick>span{font:400 11px/1 var(--display);color:var(--cream);background:var(--ink);padding:3px 6px 4px;transform:skewX(var(--sk))}
+#heroPick>div{display:flex;gap:7px}
+#heroPick button{position:relative;isolation:isolate;flex:none;width:var(--hp-w);height:var(--hp-h);margin:0;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;font:400 20px/1 var(--display);color:var(--ink)}
+#heroPick button::before{content:"";position:absolute;inset:0;z-index:-1;background:#cbb9d3;box-shadow:0 0 0 1.5px var(--plum2);transform:skewX(var(--sk))}
+#heroPick button::after{content:"";position:absolute;inset:-4px -3px}   /* 누르는 자리는 그림보다 조금 넓게 */
+#heroPick img{position:absolute;left:0;bottom:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;pointer-events:none;opacity:.82}
+#heroPick button[aria-checked="true"]::before{background:var(--volt);box-shadow:0 0 0 3px var(--ink),4px 4px 0 3px rgba(23,12,39,.28)}
+#heroPick button[aria-checked="true"] img{opacity:1}
+#heroPick button:active{transform:translateY(2px)}
+#heroPick button:focus-visible{outline:3px solid var(--plum2);outline-offset:4px}
+#titlePitch#titlePitch{bottom:max(13%,calc(var(--hp-h) - var(--hp-d) + var(--hp-g)))!important}
+@media (max-width:360px){#titleFirst{--hp-w:36px}#heroPick{gap:5px}#heroPick>div{gap:6px}}
+/* 그림 칸이 낮을 때(작은 화면, 이어하기·도전장 줄이 붙은 화면): 얼굴을 작게, 더 아래에. 소개 글이 제목에 닿지 않게 */
+@media (max-height:700px){#titleFirst{--hp-h:32px;--hp-w:32px;--hp-d:2px;--hp-g:3px}}
+@media (max-height:760px){#titleFirst:has(#continueBtn:not([hidden])){--hp-h:32px;--hp-w:32px;--hp-d:2px;--hp-g:3px}}
+#titleFirst:has(#continueBtn:not([hidden])):has(#vsBox:not([hidden])){--hp-h:32px;--hp-w:32px;--hp-d:2px;--hp-g:3px}
+@media (max-height:600px){#titleFirst:has(#continueBtn:not([hidden])):has(#vsBox:not([hidden])){--hp-h:28px;--hp-w:30px;--hp-d:3px;--hp-g:2px}}
+/* 가로 화면: 오른쪽 칸은 주인공 그림이 꽉 차므로, 왼쪽 칸의 제목 옆 빈자리에. 소개 글 자리는 예전 그대로 */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  #title h1{grid-row:2}
+  #heroPick{grid-column:1;grid-row:2;justify-self:end;align-self:end;flex-direction:column;align-items:flex-end;gap:4px;height:auto;margin:0 3px 3px 0}
+  #heroPick button{width:34px;height:37px}
+  #titlePitch#titlePitch{bottom:20%!important}
+}
+@media (max-height:520px) and (min-aspect-ratio:1/1) and (max-width:720px){#heroPick>div{gap:5px}#heroPick button{width:31px;height:34px}}
+</style>
 <div class="overlay" id="title">
   <div class="card">
     <div id="titleFirst">
@@ -357,6 +390,10 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
     <p class="lead">우리 센터 빌런들, <b style="color:var(--hazard)">참교육</b>해드립니다.</p>
     <p class="hook">매트 드러눕기&nbsp;· 초크 폭격&nbsp;· 새치기&nbsp;· 훈수 빌런…<br>👊 <b>전부 때려눕히고 버티면 점수!</b></p>
     </div></div>
+    <div id="heroPick" role="radiogroup" aria-label="주인공" hidden><span aria-hidden="true">주인공</span><div><button type="button" role="radio" aria-checked="true" aria-label="주인공 1" data-h="1"><img src="art/hero_face1.webp?v=1" alt="" decoding="async" fetchpriority="low" onerror="this.parentNode.textContent=1"></button><button type="button" role="radio" aria-checked="false" aria-label="주인공 2" data-h="2"><img src="art/hero_face2.webp?v=1" alt="" decoding="async" fetchpriority="low" onerror="this.parentNode.textContent=2"></button><button type="button" role="radio" aria-checked="false" aria-label="주인공 3" data-h="3"><img src="art/hero_face3.webp?v=1" alt="" decoding="async" fetchpriority="low" onerror="this.parentNode.textContent=3"></button></div></div>
+<script>(function(){var v,live=/^\/+(index(\.html?)?)?$/i.test(location.pathname),q=/[?&]hero=(1|2|3|old)(?=&|$)/.exec(location.search),a=document.getElementById('titleArt');
+v=q&&q[1];if(!v&&!/[?&]tee=0(&|$)/.test(location.search)){try{v=localStorage.getItem((live?'':'beta:')+'chamgyo3d-hero')}catch(e){}if(!v)try{v=(document.cookie.match(new RegExp('(?:^|; )'+(live?'cg3':'cg3b')+'_hero=([^;]*)'))||[])[1]}catch(e){}}
+if(a&&(v==='2'||v==='3')){a.onerror=function(){a.onerror=function(){a.style.display='none'};a.src='art/hero_key.webp?v=1'};a.src='art/hero_key_h'+v+'.webp?v=1'}})()</script>
     <label class="nick" for="nick1" hidden>랭킹 이름 <input id="nick1" maxlength="12" autocomplete="off" readonly></label>
     <div class="topone" id="topOne" hidden></div>
     <div class="topone vsbox" id="vsBox" hidden></div>
@@ -3300,10 +3337,64 @@ function loadHP(file,done){
 /* ?tee=0 : 티셔츠 없는(탱크톱) 주인공 hero_p_notee.bin 으로 비교용. 기본 = 보라 티셔츠(hero_p.bin) */
 const HP_FILE=/[?&]tee=0(&|$)/.test(location.search)?'hero_p_notee.bin':'hero_p.bin';
 /* 주인공 고르기: 기본 = 새 모델 1번 옷. 확인용 ?hero=2 / ?hero=3 / ?hero=old(지금까지의 주인공). 새 모델을 못 읽으면 지금까지의 주인공 */
-const HERO_SEL=(/[?&]hero=(1|2|3|old)(?=&|$)/.exec(location.search)||[])[1]||(/[?&]tee=0(&|$)/.test(location.search)?'old':'1');   /* ?tee=0(탱크톱 비교)은 지금까지의 주인공에만 있음 */
+const HERO_SEL=(/[?&]hero=(1|2|3|old)(?=&|$)/.exec(location.search)||[])[1]||(/[?&]tee=0(&|$)/.test(location.search)?'old':/^[23]$/.test(LS.get('chamgyo3d-hero'))?LS.get('chamgyo3d-hero'):'1');   /* ?tee=0(탱크톱 비교)은 지금까지의 주인공에만 있음 */
+/*HERO-PICK-v1*/
+/* ===== 첫 화면에서 주인공 고르기 (새 모델 1·2·3번) =====
+   고른 번호는 chamgyo3d-hero 에 기억 (주소의 ?hero= 가 있으면 그게 먼저). 모델·그림은 고른 것만 그때 받음.
+   못 읽으면 지금 몸 그대로 (처음부터 못 읽으면 1번). 바뀌는 건 보이는 모습뿐: 판정용 예전 리그와 동작은 세 파일이 똑같음 */
+let heroWant=HERO_SEL==='old'?'1':HERO_SEL;   /* 화면에 고른 것으로 표시하는 번호 */
+let heroBusy=null;   /* 고른 모델을 받는 중이면 Promise */
+const heroWait=[];   /* 다 받기를 기다리는 시작 버튼 */
+function heroSet(job){heroBusy=job;if(!job)for(const f of heroWait.splice(0))f()}   /* null = 더 기다릴 것 없음 (이미 받은 걸로 다시 골랐을 때도) */
+let heroPic='';      /* 주인공 그림 파일 꼬리: '' = 1번, '_h2', '_h3' */
+const HCM={};        /* 받은 모델 (번호마다 한 번만) */
+const hcGet=n=>HCM[n]||(HCM[n]=new Promise(r=>loadHC('hero_c'+n+'.bin?v=2',o=>{if(o)o.id=n;else delete HCM[n];r(o)})));
+/* 주인공 그림 한 장: 고른 번호 것 → 못 읽으면 1번 → 그것도 못 읽으면 gone */
+function heroSrc(el,name,q,gone){const one='art/'+name+'.webp'+q,want='art/'+name+heroPic+'.webp'+q;
+  el.onerror=()=>{if(el.getAttribute('src')!==one)el.src=one;else gone(el)};
+  if(el.getAttribute('src')!==want){el.style.display='';el.src=want}}
+const heroHide=el=>{el.style.display='none'};
+/* 고른 번호를 화면에: 단추 표시 + 이미 떠 있는 주인공 그림들 */
+function heroShow(n){heroPic=n==='2'||n==='3'?'_h'+n:'';
+  for(const b of document.querySelectorAll('#heroPick button'))b.setAttribute('aria-checked',String(b.dataset.h===n));
+  for(const [el,name,q] of [[document.getElementById('titleArt'),'hero_key','?v=1'],[document.querySelector('#fbkDone .art img'),'hero_key','?v=1'],[document.getElementById('overArt'),'hero_ko','?v=2']])
+    if(el&&el.getAttribute('src'))heroSrc(el,name,q,heroHide)}
+/* 받은 모델로 갈아입힘: 다음 판(이어하기 포함)부터 + 첫 화면 미리보기의 주인공은 바로 */
+function heroUse(o){
+  if(HP===o||HAfail&&!HA)return;   /* 동작 파일이 없으면 예전 주인공만 나옴 */
+  HP=o;uiPre=null;
+  for(const g of GH){scene.remove(g.m.root);g.mt.dispose();if(g.m.mesh)g.m.mesh.skeleton.dispose()}GH.length=0;   /* 대시 잔상은 새 몸으로 다시 만듦 */
+  if(S&&S.demo&&heroHP()){const a=S.p.m,b=makeHero(1.18);   /* 미리보기는 그대로 두고 몸만 바꿈 (동작 파일이 아직이면 다 온 뒤 미리보기를 다시 시작할 때) */
+    b.root.position.copy(a.root.position);b.root.quaternion.copy(a.root.quaternion);b.shadow.position.copy(a.shadow.position);
+    scene.remove(a.root);scene.remove(a.shadow);scene.add(b.root);scene.add(b.shadow);S.p.m=b;if(a.hero&&a.shadow.geometry)a.shadow.geometry.dispose();if(a.mesh&&a.mesh.skeleton)a.mesh.skeleton.dispose()}}
+function heroLoad(n){
+  if(HP&&HP.id===n){heroSet(null);return}
+  const job=hcGet(n).then(o=>{if(heroBusy!==job)return;   /* 그 사이에 다른 걸 골랐으면 버림 */
+    if(o)heroUse(o);
+    else if(HP&&HP.id)heroShow(heroWant=HP.id);   /* 못 읽으면 지금 몸 그대로 (표시·그림도 거기로) */
+    else if(n!=='1'){heroShow(heroWant='1');return heroLoad('1')}
+    heroSet(null)});
+  heroSet(job)}
+function heroPick(n){
+  if(n===heroWant&&(heroBusy||HP&&HP.id===n))return;
+  LS.set('chamgyo3d-hero',n);heroShow(heroWant=n);heroLoad(n)}
+/* 받는 중에 시작을 누르면 holdStart 가 기다림. 너무 오래 걸리면 지금 몸으로 (그림·표시도 거기에 맞춤) */
+const heroIdle=()=>heroBusy?new Promise(r=>heroWait.push(r)):null;
+function heroDrop(){heroSet(null);heroShow(heroWant=HP&&HP.id||(HERO_SEL==='old'?'1':HERO_SEL))}
+/* 처음 받는 모델: 고른 번호 → 못 읽으면 1번 */
+function heroFirst(done){
+  hcGet(HERO_SEL).then(o=>{if(o||HERO_SEL==='1')return o;if(heroWant===HERO_SEL)heroShow(heroWant='1');return hcGet('1')})
+    .then(o=>{if(o&&(!HP||heroWant===o.id)){if(!heroBusy&&heroWant!==o.id)heroShow(heroWant=o.id);done(o)}else done(HP)})}
+{const box=document.getElementById('heroPick');
+  if(HERO_SEL!=='old'&&typeof DecompressionStream==='function'&&renderer.capabilities.isWebGL2){
+    box.hidden=false;heroShow(heroWant);
+    box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();heroPick(b.dataset.h)});
+    box.addEventListener('keydown',e=>{if(e.code==='Enter')e.stopPropagation()});   /* 고르는 Enter 로 판이 시작되지 않게 */
+    Promise.resolve().then(()=>haIn).then(()=>{if(!HA){box.hidden=true;heroSet(null);heroShow('1')}})}
+  else heroShow('1')}
 let hpSet;const hpIn=new Promise(r=>hpSet=r);
-const hpReady=new Promise(res0=>{const res=()=>{hpSet();res0()};setTimeout(res0,4000);const old=()=>loadHP(HP_FILE,o=>{if(o)HP=o;res()});
-  if(HERO_SEL==='old')old();else loadHC('hero_c'+HERO_SEL+'.bin?v=2',o=>{if(o){HP=o;res()}else old()})});
+const hpReady=new Promise(res0=>{const res=()=>{hpSet();res0()};setTimeout(res0,4000);const old=()=>loadHP(HP_FILE,o=>{if(o&&!(HP&&HP.hc))HP=o;res()});
+  if(HERO_SEL==='old')old();else heroFirst(o=>{if(o){HP=o;res()}else old()})});
 /* 주인공 동작 클립(hero_anim.bin): 실제 모션 데이터를 v2 리그에 입힌 것. 없거나 늦게 오면 예전 주인공(손으로 짠 자세) 그대로 */
 let HA=null,HAfail=false;   /* HAfail: 클립 파일이 확실히 실패(없음·깨짐). 늦게 오는 중이면 false */
 let haLate=false;   /* 4초 안에 결론이 안 났는데 그 뒤에 실패가 확정되면 그때 v1 을 받음 (p3 tech minor-C) */
@@ -4467,12 +4558,12 @@ function placeLbl(d,x,y,z,ax=.5,ay=1){const p=project(x,y,z);if(!p){d.style.disp
    · 주인공 머리 위에 띄우던 큰 축하 글자·배너·알림·도장은 위쪽 띠 한 채널에서 하나씩 (annPush) */
 /* ===== 새 화면 (UI-B) 공용 ===== */
 const UIC={'#ffcb45':'#dcef1f','#5fd6a8':'#4fe0ad','#aab4ff':'#dcef1f','#c084fc':'#4fe0ad','#a5b4fc':'#f7efe3'},uic=c=>UIC[c]||c;   // 예전 글자색 → 새 색
-const ART=n=>'art/'+n+'.webp?v=2';
+const ART=n=>'art/'+n+(n.slice(0,5)==='hero_'?heroPic:'')+'.webp?v=2';
 let uiPre=null;   // 보스 소개·결과 그림은 판을 시작할 때 미리 받음 (첫 화면과 시작 버튼은 기다리지 않음)
 function uiPreload(){if(!uiPre)uiPre=['hero_vs','boss_vs','stink_vs','close_vs','hero_ko'].map(n=>{const i=new Image();i.src=ART(n);return i})}
 function vsCard(inn,c){const add=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;inn.append(e);return e};
   add('span','vsName',c.t.replace(/^VS\s+/,''));if(c.sub)add('small','',c.sub);add('span','vsTag','보스 등장!');
-  for(const [cls,n] of [['vsBoss',{stink:'stink_vs',close:'close_vs'}[c.vs]||'boss_vs'],['vsHero','hero_vs']]){const i=add('img',cls);i.alt='';i.onerror=()=>i.remove();i.src=ART(n)}
+  for(const [cls,n] of [['vsBoss',{stink:'stink_vs',close:'close_vs'}[c.vs]||'boss_vs'],['vsHero','hero_vs']]){const i=add('img',cls);i.alt='';if(n==='hero_vs')heroSrc(i,n,'?v=2',x=>x.remove());else{i.onerror=()=>i.remove();i.src=ART(n)}}
   add('span','vsX','VS')}
 // 결과 화면 요약: 원인 한 줄 + 숫자 칸 + 깃발(신기록·랭킹·도전). 밖에서 온 글자(이름)는 textContent 로만
 function overFlag(t){const os=document.getElementById('overSub');let f=os.querySelector('.fl');if(!f){f=document.createElement('span');f.className='fl';os.append(f)}const s=document.createElement('span');s.textContent=t;f.append(s)}
@@ -6522,7 +6613,7 @@ document.getElementById('feverEdge').classList.remove('on');
   setTimeout(()=>{
     document.getElementById('overReason').textContent=reason;{const os=document.getElementById('overScore'),tx=S.score.toLocaleString();os.textContent=tx;os.style.setProperty('--n',(tx.length*.6).toFixed(2));os.style.fontSize=`min(clamp(60px,18vw,110px),calc((100vw - 56px) / ${(tx.length*.66).toFixed(2)}))`}
     document.getElementById('overTitle').textContent='칭호: '+titleFor(S.score);
-    overStats(sub,nb);{const a=document.getElementById('overArt');if(!a.getAttribute('src'))a.src=ART('hero_ko')}
+    overStats(sub,nb);heroSrc(document.getElementById('overArt'),'hero_ko','?v=2',heroHide);
     document.getElementById('over').hidden=false;document.getElementById('touch').hidden=true;
     S.frozen=true;dtx.classList.remove('on');setTimeout(()=>{if(S&&S.frozen&&!document.getElementById('over').hidden)bgmStart('title')},1500);setTimeout(()=>{dtx.hidden=true},500);
     showHighlight();
@@ -7977,17 +8068,17 @@ Promise.race([modelsIn,new Promise(r=>setTimeout(r,4000))]).then(()=>setTimeout(
 /* 모델이 아직 오는 중에 시작을 누르면: 상자 캐릭터로 시작하지 않고, 누른 버튼에 안내를 띄운 뒤 다 오면(최대 10초) 스스로 시작.
    소리는 누른 그 순간에 켬 (브라우저는 터치 없이 소리를 안 켜 줌) */
 function holdStart(btn,go){
-  if(modelsDone||modelsGaveUp){if(held){held.undo();held=null}return false}
+  if((modelsDone||modelsGaveUp)&&!heroBusy){if(held){held.undo();held=null}return false}
   initAudio();if(AC&&AC.state==='suspended')AC.resume();
   const label=b=>{const t=b.firstChild,sm=b.querySelector('small'),was=t.textContent;t.textContent=b.classList.contains('linkbtn')?'불러오는 중…':'캐릭터 불러오는 중…';if(sm)sm.style.visibility='hidden';return()=>{t.textContent=was;if(sm)sm.style.visibility=''}};
   if(held){if(held.btn!==btn){held.undo();held.btn=btn;held.undo=label(btn)}held.go=go;return true}   // 마지막에 누른 것으로 시작
   const me=held={btn,go,undo:label(btn)};
   /* 10초는 화면을 보고 있는 동안만 셈 (다른 앱에 다녀온 시간은 빼고). 6초가 지나도 안 오면 대체용 hero.bin 을 받기 시작해, 그만 기다릴 때 상자 대신 이것으로 */
   const gaveUp=new Promise(r=>{let ms=0,last=performance.now();const iv=setInterval(()=>{const now=performance.now();if(!document.hidden)ms+=Math.min(now-last,1000);last=now;
-    if(held!==me||modelsDone){clearInterval(iv);return}if(ms>=6000)loadHero();if(ms>=10000){clearInterval(iv);r()}},250)});
+    if(held!==me||modelsDone&&!heroBusy){clearInterval(iv);return}if(ms>=6000&&!modelsDone)loadHero();if(ms>=10000){clearInterval(iv);r()}},250)});
   /* 앱을 벗어나 있으면 돌아온 뒤에 시작 (안 보는 동안 판이 시작되지 않게) */
   const shown=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f);f()});
-  Promise.race([modelsIn,gaveUp]).then(shown).then(()=>{if(held!==me)return;held=null;me.undo();modelsGaveUp=!modelsDone;if(modelsGaveUp)loadHero();
+  Promise.race([modelsIn.then(heroIdle),gaveUp]).then(shown).then(()=>{if(held!==me)return;held=null;me.undo();modelsGaveUp=!modelsDone;if(modelsGaveUp)loadHero();if(heroBusy)heroDrop();
     if(document.getElementById('dexUI').hidden&&(document.getElementById('howUI').hidden||me.btn.id==='howGo'))me.go();   // 기다리다 다른 화면을 열었으면 시작하지 않음
     else if(modelsDone&&S&&S.demo){stopDemo();startDemo()}});
   return true;
