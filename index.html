@@ -4013,6 +4013,7 @@ function kitSpec(look){
   if(look.heartTee){sp.top='tee';sp.print=false}
   if(look.band!=null)sp.headband=look.band;
   if(look.ribbon!=null)sp.ribbon=look.ribbon;
+  if(look.phones!=null)sp.headphones=look.phones;
   if(sp.top==='tank')sp.longTank=true;                  /* 키트 민소매는 배가 드러나는 짧은 옷: 예전처럼 긴 민소매로 */
   sp.colors=colors;
   return sp;
@@ -4046,7 +4047,7 @@ function kitHeart(n){
   const m=new T.Mesh(heartGeo,mt);m.position.set(0,.27,n.chestZ+.008);kitStick(n,m,.1,.1,0);n.body.add(m);
 }
 function kitPerson(look,s,old){
-  const n=npcKit.make(kitSpec(look),s);
+  const n=npcKit.make(kitSpec(look),s,look.member?{hat:'merged'}:{});
   n.kit=npcKit;n.pz=n.chestZ+.012;                                   /* 손자국·직원 명찰이 옷 바로 위에 붙게 */
   old.body.remove(old.head);n.oldHead=old.head;                      /* 예전 머리에 붙이던 소품(이어폰)은 여기에: 화면에는 안 나옴 */
   n.skeleton.computeBoneTexture();                                   /* 첫 렌더 때 만들면 게임 난수를 쓰게 되어 여기서 미리 */
@@ -4055,10 +4056,38 @@ function kitPerson(look,s,old){
   if(look.band!=null&&n.hat)n.hat.position.y+=.042;                 /* 산타 모자 챙이 머리띠를 덮지 않게 조금 위로 */
   return n;
 }
-function makePerson(look,s=1){
-  const old=makePersonBox(look,s);
-  if(!useKit||look===LOOKS.player)return old;
-  try{return lookRandom(()=>kitPerson(look,s,old))}catch(e){console.warn('npc kit:',e&&e.message||e);return old}
+/* tells-patch v2 */
+/* ===== 숨은 빌런: 겉모습으로는 티 안 나게 =====
+   회원(관중 · 벽 타는 회원 · 돌아다니는 회원)과 보스 아닌 빌런이 옷장 하나에서 똑같은 확률로 뽑아 입음.
+   옷장 = 원래 회원 옷 11벌 + 원래 빌런 옷 25벌. 직원 · 보스 · 주인공 · 도감 그림은 그대로. 맨발 빌런의 맨발은 빌런짓 자체라 남김.
+   게임 난수는 안 씀(lkR). 예전 상자 캐릭터를 원래 옷으로 먼저 만드는 것도 그대로라 게임 난수 소비가 같음 */
+const XMAS_HAT_P=.5;   /* 12월에 산타 모자를 쓸 확률 (회원 · 빌런 똑같이). 1 = 모두 */
+const PHONES_MEMBER=.2,PHONES_VILLAIN=.18;   /* 헤드폰. 이어폰 빌런은 늘 쓰므로 전체 비율이 회원과 같아지게 다른 빌런을 조금 낮춤 */
+const WEAR=['shirt','pants','shoe','shorts','hat','hatC','band','bag','glasses','longHair','pony','spiky','ribbon','blush','heartTee'];
+let wardrobe=null;
+function buildWardrobe(){
+  const sets=[],skins=[],hairs=NPC_HAIRC.slice();
+  const add=l=>{skins.push(l.skin);if(l.hair!=null)hairs.push(l.hair);const o={};for(const k of WEAR)if(l[k]!=null)o[k]=l[k];if(l.shoe===l.skin)o.shoe=0x333333;sets.push(o)};
+  for(const k in LOOKS)if(k!=='player'&&!/boss$/.test(k))(LOOK_VARS[k]||[LOOKS[k]]).forEach(add);
+  CROWD_LOOKS.forEach(add);INNO_LOOKS.forEach(add);
+  return{sets,skins,hairs}}
+/* type: 빌런 종류(회원이면 없음). 돌려주는 값 = 화면에 보일 옷 (보스는 null = 그대로) */
+function disguise(look,type){
+  if(look===LOOKS.boss||look===LOOKS.stinkboss||look===LOOKS.closeboss)return null;
+  const W=wardrobe||(wardrobe=buildWardrobe()),lp=a=>a[(lkR()*a.length)|0];
+  const L=Object.assign({},lp(W.sets),{skin:lp(W.skins),hair:lp(W.hairs)});
+  if(type!=='earphone'&&lkR()<(type?PHONES_VILLAIN:PHONES_MEMBER))L.phones=0x1d1d22;
+  if(XMAS&&lkR()<XMAS_HAT_P){L.hat='santa';delete L.band}   /* 산타 챙이 머리띠 자리를 덮음 */
+  if(type==='barefoot')L.shoe=L.skin;
+  if(!type)L.member=1;   /* 회원의 산타 모자는 몸과 한 덩어리(날아갈 일이 없음 → 그리기 횟수 그대로) */
+  return L}
+const makeMember=look=>makePerson(look,1,disguise(look));
+const makeVillain=(look,size,type)=>makePerson(look,size,disguise(look,type));
+function makePerson(look,s=1,worn){
+  const old=makePersonBox(look,s);   /* 늘 원래 옷으로 먼저: 게임 난수 소비가 예전과 같음 */
+  const box=()=>worn?lookRandom(()=>makePersonBox(worn,s)):old;
+  if(!useKit||look===LOOKS.player)return box();
+  try{return lookRandom(()=>kitPerson(worn||look,s,old))}catch(e){console.warn('npc kit:',e&&e.message||e);return box()}
 }
 function makePersonBox(look,s=1){
   const mats=[];const M=c=>{const m=new T.MeshToonMaterial({color:c,gradientMap:TOON});mats.push(m);return m};
@@ -4089,6 +4118,7 @@ function makePersonBox(look,s=1){
   if(!NP){const e1=mk(.03,.03,.02,eyeM),e2=e1.clone();e1.position.set(-.05,.1,.13);e2.position.set(.05,.1,.13);hd.add(e1,e2)}
   if(look.glasses){const gl=mk(.22,.05,.02,M(0x111111));gl.position.set(0,.1,.14);hd.add(gl)}
   if(look.mustache){const mu=mk(.12,.03,.03,M(0x2a1a10));mu.position.set(0,.03,.135);hd.add(mu)}
+  if(look.phones!=null){const pm=M(look.phones),bd=mk(.34,.04,.06,pm);bd.position.y=.24;hd.add(bd);for(const sx of[-.17,.17]){const c=mk(.06,.13,.13,pm);c.position.set(sx,.08,0);hd.add(c)}}
   const limb=(x,y,upLen,lowLen,w,upM,lowM,isLeg)=>{
     const j=new T.Group();j.position.set(x,y,0);body.add(j);
     const u=mk(w,upLen,w,upM);u.position.y=-upLen/2;j.add(u);
@@ -4593,7 +4623,8 @@ const shoeGeo=new T.BoxGeometry(.42,.17,.17),soleGeo=new T.BoxGeometry(.45,.06,.
 function flyShoe(v,dir){if(parts.length>480)return;const m=new T.Mesh(shoeGeo,new T.MeshLambertMaterial({color:pick(SHOE_COL)}));const so=new T.Mesh(soleGeo,soleMat);so.position.y=-.1;m.add(so);
   m.position.set(v.pos.x,.3,v.pos.z);scene.add(m);parts.push({m,type:'shoe',v:v3(dir.x*rand(4,7)+rand(-1.5,1.5),rand(7,10),dir.z*rand(4,7)+rand(-1.5,1.5)),sp:v3(rand(-14,14),rand(-14,14),rand(-14,14)),life:2.4,max:2.4})}
 // 12월: 산타 모자 쓴 빌런을 날리면 모자가 빙글빙글 날아가 바닥에 툭 (신발 물리 재사용)
-function flyHat(v,dir){const h=v.m.hat;if(!h||!h.parent||parts.length>480)return;v.m.hat=null;scene.attach(h);
+function flyHat(v,dir){const real=v.m.hat,h=real||v.xh&&{position:v3(v.pos.x,v.pos.y+1.6,v.pos.z),rotation:new T.Euler(),scale:v3(1,1,1)};   /* 모자가 없으면 빈 자리만 날림 */
+  if(!h||real&&!real.parent||parts.length>480)return;v.xh=false;if(real){v.m.hat=null;scene.attach(real)}
   parts.push({m:h,type:'shoe',v:v3(dir.x*rand(2,4)+rand(-1,1),rand(6,8.5),dir.z*rand(2,4)+rand(-1,1)),sp:v3(rand(-9,9),rand(-12,12),rand(-9,9)),life:3.2,max:3.2})}
 function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.life-=dt;const a=clamp(q.life/q.max,0,1);
   if(q.type==='puff'){q.v.multiplyScalar(Math.pow(.05,dt));q.m.position.addScaledVector(q.v,dt);q.m.scale.addScalar(q.grow*dt);q.m.material.opacity=a*.8}
@@ -4732,7 +4763,7 @@ function castFresh(){if((S.freshN||0)>=8||(S.freshF=(S.freshF||0)+1)%4)return;
   RETIRED.push(c);CAST.delete(key);const m=castGet(key,c.make);PARK.add(m.root,m.shadow)}
 /* 첫 화면 미리보기에 나올 회원은 한 프레임에 한 명씩 만들어 둔 뒤 미리보기를 시작 (한꺼번에 만들면 느린 폰에서 첫 화면이 멈춤) */
 function castWarm(then){
-  const jobs=CROWD_SPOTS.map((_,i)=>['crowd'+i,()=>makePerson(CROWD_LOOKS[i%CROWD_LOOKS.length])]).concat([['staff',makeStaffModel]],[0,1,2].map(i=>['inno'+i,()=>makePerson(INNO_LOOKS[i])]));
+  const jobs=CROWD_SPOTS.map((_,i)=>['crowd'+i,()=>makeMember(CROWD_LOOKS[i%CROWD_LOOKS.length])]).concat([['staff',makeStaffModel]],[0,1,2].map(i=>['inno'+i,()=>makeMember(INNO_LOOKS[i])]));
   let i=0,was='';
   const step=()=>{
     if(S||document.getElementById('title').hidden)return then();   /* 그 전에 시작했으면 남은 건 newGame 이 만듦 */
@@ -4755,7 +4786,7 @@ function newGame(){useHero=!!HERO;useKit=!!npcKit;
   PROBLEMS.forEach(p=>p.cd=0);
   S.crowd=makeCrowd();S.walkers=[];S.walkerT=2;S.warnCD=0;S.staff=makeStaff();S.pickups=[];S.hl=null;S.ult=0;hlReq=null;S.grat=0;S.perks={};S.paused=false;S.perkT=0;
   PROBLEMS.forEach(pr=>pr.hog=null);
-  [-9,-2,4.5].forEach((x,i)=>{const m=castGet('inno'+i,()=>makePerson(INNO_LOOKS[i]));scene.add(m.root);scene.add(m.shadow);
+  [-9,-2,4.5].forEach((x,i)=>{const m=castGet('inno'+i,()=>makeMember(INNO_LOOKS[i]));scene.add(m.root);scene.add(m.shadow);
     S.inno.push({isInno:true,pos:v3(x,.4+i*.7,CLIMB_Z),vel:v3(),state:'climb',dir:1,speed:rand(.45,.65),t:rand(0,5),m,scared:0,rest:0,head:Math.PI,spin:0,knocked:false})});
   camYaw=0;camPitch=.4;
 }
@@ -4901,7 +4932,7 @@ const CROWD_LOOKS=[{skin:0xe8c09a,shirt:0xff6b6b,pants:0x2d2d33,hair:0x3b2416,sh
   {skin:0xc58b5c,shirt:0x8d99ae,pants:0x2b2d42,hat:'beanie',hatC:0x2b2d42,shoe:0x111111},{skin:0xe6bb93,shirt:0xef476f,pants:0x1d3557,hair:0x6b4226,shoe:0xeeeeee,pony:true}];
 const CHEER_LINES=['와아아!!','사이다!!','속이 다 시원하네','박수 박수!!','레전드다','저 사람 누구야?','매너 지켜라~!','브라보!!','이게 참교육이지','10년 묵은 체증이...','가보자고!!','나이스 무브~','이게 베타지','저 무브 영상 찍어놔','완등 각!!','캬 힐훅 미쳤다','저분 몇 년 하셨어요?','오늘 센터 물 좋네','쌤 저거 어떻게 해요?'];
 function makeCrowd(){
-  return CROWD_SPOTS.map(([x,z,h,kind],i)=>{const m=castGet('crowd'+i,()=>makePerson(CROWD_LOOKS[i%CROWD_LOOKS.length]));scene.add(m.root);scene.add(m.shadow);
+  return CROWD_SPOTS.map(([x,z,h,kind],i)=>{const m=castGet('crowd'+i,()=>makeMember(CROWD_LOOKS[i%CROWD_LOOKS.length]));scene.add(m.root);scene.add(m.shadow);
     m.phone.visible=kind===1;return{pos:v3(x,0,z),head:h,m,t:rand(0,5),kind,cheerT:0,booT:0,isCrowd:true}});
 }
 function cheer(level){
@@ -4938,7 +4969,7 @@ function wrongHit(e,dir){
   if(S.warn>=3)gameOver('출입금지 당했다','멀쩡한 회원을 3번 때림');
 }
 function spawnWalker(){
-  const m=makePerson(pick(CROWD_LOOKS.concat(INNO_LOOKS)));scene.add(m.root);scene.add(m.shadow);
+  const m=makeMember(pick(CROWD_LOOKS.concat(INNO_LOOKS)));scene.add(m.root);scene.add(m.shadow);
   const w={pos:v3(RX1-.6,0,rand(DOOR.z0+.4,DOOR.z1-.4)),vel:v3(),head:-Math.PI/2,m,t:rand(0,5),state:'walk',stops:2+((Math.random()*3)|0),idle:0,isWalker:true,spin:0,flash:0};
   pickWaypoint(w);S.walkers.push(w);if(Math.random()<.5)setTimeout(()=>{if(!w.gone)say(w,pick(GREET),1.6)},900);
 }
@@ -5119,21 +5150,21 @@ function villainLook(type,gi,force){
   return{stink,close,look:stink?LOOKS.stinkboss:close?LOOKS.closeboss:look,size:VT[type].s||1}}
 /* 빌런은 웨이브가 시작될 때(배너가 뜬 동안) 세 프레임에 한 명씩 미리 만들어 두고, 나올 때 꺼내 씀: 싸우는 중에 새로 만드느라 끊기던 것 */
 const READY=new Map();let readyN=0;
-const readyKey=(look,size)=>size+JSON.stringify(look);
-function readyPerson(look,size){const k=readyKey(look,size),a=READY.get(k);if(a&&a.length){readyN--;return a.pop()}
-  const i=S&&S.plan?S.plan.findIndex(j=>j.key===k):-1;if(i>=0)S.plan.splice(i,1);return makePerson(look,size)}
+const readyKey=(look,size,t)=>t+':'+size+JSON.stringify(look);
+function readyPerson(look,size,type){const k=readyKey(look,size,type),a=READY.get(k);if(a&&a.length){readyN--;return a.pop()}
+  const i=S&&S.plan?S.plan.findIndex(j=>j.key===k):-1;if(i>=0)S.plan.splice(i,1);return makeVillain(look,size,type)}
 function readyDrop(){READY.forEach(a=>a.forEach(m=>{if(m.kit)m.kit.dispose(m)}));READY.clear();readyN=0}
 function readyPlan(){readyDrop();S.plan=[];
   for(let t of S.queue){let force=null;if(String(t).startsWith('boss:')){force=t.slice(5);t='boss'}
-    for(let gi=0,n=GROUPS.has(t)?(t==='couple'?2:3):1;gi<n;gi++){const v=villainLook(t,gi,force);S.plan.push({t,look:v.look,size:v.size,key:readyKey(v.look,v.size)})}}}
+    for(let gi=0,n=GROUPS.has(t)?(t==='couple'?2:3):1;gi<n;gi++){const v=villainLook(t,gi,force);S.plan.push({t,look:v.look,size:v.size,key:readyKey(v.look,v.size,t)})}}}
 function readyStep(){if(readyN>=12||!S.queue.length||!S.plan||!S.plan.length)return;
   if((S.planF=(S.planF||0)+1)%3)return;   /* 세 프레임에 한 명: 연달아 만들면 그동안 계속 느려짐 */
-  const j=S.plan.shift(),m=makePerson(j.look,j.size);if(j.t==='earphone'&&m.kit)m.kit.wear(m,'headphones',0x1d1d22);
+  const j=S.plan.shift(),m=makeVillain(j.look,j.size,j.t);if(j.t==='earphone'&&m.kit)m.kit.wear(m,'headphones',0x1d1d22);
   let a=READY.get(j.key);if(!a)READY.set(j.key,a=[]);a.push(m);readyN++}
 function spawn(type,opt){
   let force=null;if(typeof type==='string'&&type.startsWith('boss:')){force=type.slice(5);type='boss'}
   const gi=opt?opt.gi:0,{stink,close,look,size}=villainLook(type,gi,force);
-  const d=VT[type],m=readyPerson(look,size);scene.add(m.root);scene.add(m.shadow);
+  const d=VT[type],m=readyPerson(look,size,type);scene.add(m.root);scene.add(m.shadow);
   const w=S?S.wave:1;const hp0=d.hp+(modIs('hp')?(type==='boss'?4:1):0)+(type==='boss'?bossBonus(w):hpBonus(w));
   const v={type,name:d.name,hp:hp0,max:hp0,pos:v3(RX1-.6,0,rand(DOOR.z0+.4,DOOR.z1-.4)),vel:v3(),head:-Math.PI/2,s:d.s||1,heavy:!!d.heavy,
     state:'enter',t:0,anim:rand(0,5),onWall:false,ko:false,flash:0,m,spinAxis:v3(1,0,0),spin:0,
@@ -5147,6 +5178,7 @@ function spawn(type,opt){
   if(type==='earphone'){const bk=new T.MeshLambertMaterial({color:0x111111});const band=new T.Mesh(new T.BoxGeometry(.34,.04,.06),bk);band.position.y=.24;(m.oldHead||m.head).add(band);
     for(const sx of [-.17,.17]){const cup=new T.Mesh(new T.BoxGeometry(.06,.13,.13),bk);cup.position.set(sx,.08,0);(m.oldHead||m.head).add(cup)}if(m.kit)m.kit.wear(m,'headphones',0x1d1d22)}
   v.gi=gi;if(opt)v.pos.z+=gi*.5-.5;
+  v.xh=look.hat==='santa';   /* 예전이라면 모자를 썼을 빌런 (안 써도 날릴 때 게임 난수는 똑같이 굴림) */
   S.villains.push(v);
   if(type==='boss'&&S&&!S.over)setTimeout(()=>{if(!S||S.over||v.ko||v.state==='gone')return;const nm=v.variant==='stink'?'발냄새 대마왕':v.variant==='close'?'마감 대마왕':v.name;
     const tag=v.variant==='stink'?'"암벽화 안 빤 지 3년째"':v.variant==='close'?'"마감은 내가 정한다"':'"여기 10년 다녔어"';
@@ -5373,7 +5405,7 @@ function knockOut(v,kind,dir,tier,cp){
       v.lastWords=1;say(v,'사랑의 멋짐을 모르는 당신은 불쌍해요…',2.6,true);announce('💔 커플 브레이커!!',`날라차기로 갈라놨다 +${g}`,'#ff4d8d',0,1.3,{cel:true});for(let k=0;k<6;k++)setTimeout(()=>{if(S&&!S.over)pop(v3(v.pos.x+rand(-1,1),1.6+Math.random(),v.pos.z+rand(-.5,.5)),pick(['💔','💔','💥']),34,'#ff4d8d',1)},k*70);cheer(2);sfx('slam')}
     if(mate&&alive(mate)&&!mate.ko){pop(headPos(mate,.4),'자기야!!!',28,'#ff4d8d',1.2);setTimeout(()=>{if(S&&!S.over&&alive(mate)&&!mate.ko){mate.hp=1;if(!mate.revealed)reveal(mate,null,true);hitVillain(mate,'domino',fk?v3(-dir.x,0,-dir.z).normalize():dir)}},140)}}
   if(Math.random()<.4&&dir){flyShoe(v,dir);if(Math.random()<.5)setTimeout(()=>{if(S&&!S.over)joke(v,pick(['암벽화 벗겨짐!','신발 날아감 ㅋㅋ','창갈이 각']))},120)}
-  if(dir&&v.m.hat&&Math.random()<.75){flyHat(v,dir);if(Math.random()<.35)setTimeout(()=>{if(S&&!S.over)joke(v,pick(['모자 날아감 🎅','메리 참교육!','산타 모자 압수']))},140)}
+  if(dir&&(v.m.hat||v.xh)&&Math.random()<.75){const hatted=!!v.m.hat;flyHat(v,dir);if(Math.random()<.35)setTimeout(()=>{if(S&&!S.over){const t=pick(['모자 날아감 🎅','메리 참교육!','산타 모자 압수']);joke(v,hatted?t:'메리 참교육!')}},140)}
   const last=v.type==='boss'||!S.queue.length&&!S.villains.some(o=>o!==v&&o.state!=='gone'&&!o.ko);
   v.ko=true;v.onWall=false;v.state='fly';
   const hk=v.heavy?.85:1;
@@ -7041,7 +7073,7 @@ function heroSafe(p){if(S.death||p.state==='climb'||viewMode!=='3rd')return;came
   let a=9,b=-9,lo=9,ds=0,n=0;heroPts(p,w=>{if((w.x-camPos.x)*cd.x+(w.y-camPos.y)*cd.y+(w.z-camPos.z)*cd.z<SAFE_NEAR)return;ds+=camPos.distanceTo(w);n++;w.project(camera);if(w.z>=1||w.z<=-1)return;a=Math.min(a,w.x);b=Math.max(b,w.x);lo=Math.min(lo,w.y)});if(a>b)return;
   const d=ds/n,th=Math.tan(camera.fov*Math.PI/360),hw=th*camera.aspect*d,L=.6;
   let s0=b-L,s1=a+L;if(s0>s1)s0=s1=(a+b)/2;
-  if(!CC.koOn&&!(S.koShow&&S.koShow.t>0)){let bt=null,bd=4.5;for(const v of S.villains)if(alive(v)&&!v.ko&&v.state!=='fly'&&v.state!=='held'&&!v.onWall){const dd=xzDist(v.pos,p.pos);if(dd<bd){bd=dd;bt=v}}
+  if(!CC.koOn&&!(S.koShow&&S.koShow.t>0)){let bt=null,bd=4.5;for(const v of S.villains)if(v.revealed&&alive(v)&&!v.ko&&v.state!=='fly'&&v.state!=='held'&&!v.onWall){const dd=xzDist(v.pos,p.pos);if(dd<bd){bd=dd;bt=v}}
     if(bt){_sb.set(bt.pos.x,bt.pos.y+1*bt.s,bt.pos.z).project(camera);if(_sb.z<1&&_sb.z>-1){const t0=Math.max(s0,_sb.x+.12-.78),t1=Math.min(s1,_sb.x-.12+.78);if(t0<=t1){s0=t0;s1=t1}}}}
   const sx=clamp(0,s0,s1);
   const fw=camLook.clone().sub(camPos).normalize(),rt=v3().crossVectors(fw,v3(0,1,0)).normalize();
@@ -7088,7 +7120,7 @@ function combatFrame(p,dt,tgt){
     if(show){wx=lerp(p.pos.x,show.pos.x,.65);wz=lerp(p.pos.z,show.pos.z,.65);pts.push(show.pos)}
     else{const v=S.koCam.v,b=v.pos,fl=v.state==='fly'&&!(v.stuck>0);const px=fl?clamp(b.x+v.vel.x*.5,RX0+.5,RX1-.5):b.x,pz=fl?clamp(b.z+v.vel.z*.5,WALL_Z+.4,RZ1-.4):b.z;
       const mx=(b.x+px)/2,mz=(b.z+pz)/2,w=clamp(.5+Math.hypot(mx-p.pos.x,mz-p.pos.z)*.03,.5,.7);wx=lerp(p.pos.x,mx,w);wz=lerp(p.pos.z,mz,w);pts.push(b,{x:px,z:pz})}
-    for(const o of S.villains)if(alive(o)&&!o.ko&&o!==(show||S.koCam.v)&&xzDist(o.pos,p.pos)<2.2)pts.push(o.pos);   // 바로 옆 다음 상대도 화면 폭 계산에 넣음
+    for(const o of S.villains)if(o.revealed&&alive(o)&&!o.ko&&o!==(show||S.koCam.v)&&xzDist(o.pos,p.pos)<2.2)pts.push(o.pos);   // 바로 옆 다음 상대도 화면 폭 계산에 넣음
     // 주인공은 화면 안에: 가장 멀리 물러났을 때(×1.45)의 화면 폭 안쪽 0.5m 까지만 시선을 몸 쪽으로 (멀리 날아가면 몸이 먼저 나감)
     {const tanH=Math.tan(camera.fov*Math.PI/360)*camera.aspect,D=4*(tall?1.55:1)*CC.dm*Math.cos(CC.pitch),fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);
      // 깊이 방향(화면 안쪽·바깥쪽)으로는 35%만, 최대 0.3×거리까지만 따라감: 멀어지는 몸은 작아질 뿐 화면 안이고, 카메라가 주인공 쪽으로 밀려가지 않게
@@ -7199,7 +7231,7 @@ function fadeOccluders(dt){if(!S||!S.p)return;fadeClouds(dt);const p=S.p,on=view
       if(at>.5&&at<gl-.25&&Math.abs(ex*gz-ez*gx)/gl<.55*((e.m&&e.m.s)||1))return .22}return 1};
   /* 히트스톱(멈춘 한 컷) 동안엔 흐림 정도를 바꾸지 않음 — 안 흐리는 몸만 바로 선명하게 */
   const hs=S.stop>0,fe=(e,by)=>{const a=test(e,by);if(a===1&&keep(e))fadeEntity(e,1,1);else fadeEntity(e,a,hs?0:dt)};
-  for(const e of S.villains)fe(e);for(const e of S.crowd||[])fe(e,1);for(const e of S.walkers||[])fe(e,1);
+  for(const e of S.villains)fe(e,!e.revealed);for(const e of S.crowd||[])fe(e,1);for(const e of S.walkers||[])fe(e,1);
   for(const e of S.inno||[])fe(e,1);if(S.staff)fe(S.staff,1);
   const xt=gymGroup&&gymGroup.userData.xtree;if(xt){let a=test(xt);if(a===1&&cf){const ex=xt.pos.x-cam.x,ez=xt.pos.z-cam.z,al=(ex*fx+ez*fz)/fl;if(al>0&&al<fl&&Math.abs(ex*fz-ez*fx)/fl<1.6)a=.12}
     if(a===1&&S.t<(S.bossFocus??-9)&&Math.hypot(xt.pos.x-cam.x,xt.pos.z-cam.z)<6)a=.12;   /* 보스 퇴치 카드 동안 카메라 6m 안의 트리는 흐리게 (화면 오른쪽 30%를 덮던 것) */
