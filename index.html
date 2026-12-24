@@ -2054,6 +2054,10 @@ document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})})();
 const TEST_BUILD=!/^\/+(index(\.html?)?)?$/i.test(location.pathname),CK=TEST_BUILD?'cg3b':'cg3';
 const localStorage=(()=>{const P=TEST_BUILD?'beta:':'';return{getItem:k=>window.localStorage.getItem(P+k),setItem:(k,v)=>window.localStorage.setItem(P+k,v),removeItem:k=>window.localStorage.removeItem(P+k)}})();
 const T=THREE;
+/* 화면 크기는 창 크기가 바뀔 때만 읽어 둠. 이 아래의 innerWidth·innerHeight 는 이 값.
+   글자 위치를 쓰는 사이사이에 window 에서 읽으면 그때마다 레이아웃을 다시 계산함 (싸움 중 한 프레임에 20번 넘게) */
+let innerWidth=window.innerWidth,innerHeight=window.innerHeight;
+{const f=()=>{innerWidth=window.innerWidth;innerHeight=window.innerHeight};addEventListener('resize',f);addEventListener('orientationchange',f)}
 // ================= constants (meters) =================
 const RX0=-18,RX1=18,RZ1=9,WALL_Z=-9,WALL_H=4.6,WALL_X0=-16,WALL_X1=13,MAT_Z1=-4.6,G=-24;
 const DOOR={z0:2.2,z1:5.2};
@@ -2281,13 +2285,18 @@ function promoLogo(p,onReady){const key=p.handle;if(LOGO_CACHE[key])return LOGO_
   LOGO_CACHE[key]=c;return c}
 const GYM_KEY=(()=>{try{return (new URLSearchParams(location.search).get('gym')||'').toLowerCase()}catch(e){return ''}})();
 const GYM=Object.prototype.hasOwnProperty.call(GYMS,GYM_KEY)?GYMS[GYM_KEY]:null;
+/* 방의 글자 그림: 글꼴이 늦게 오면 방 전체를 새로 짓지 않고(느린 폰에서 화면이 멈춤) 이 그림들만 다시 그림 */
+const FONT_REDRAW=[];let fontsDone=false;
+function redrawable(tx,paint){const run=()=>{const q=tx.image.getContext('2d');q.save();paint();q.restore()};   /* 다시 그릴 때도 처음과 같은 붓 상태에서 */
+  run();if(!fontsDone)FONT_REDRAW.push(()=>{run();tx.needsUpdate=true});return tx}
 function textTex(lines,w,h,opt={}){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+  return redrawable(new T.CanvasTexture(c),()=>{x.clearRect(0,0,w,h);
   x.fillStyle=opt.bg||'#f9f0e6';x.fillRect(0,0,w,h);
   if(opt.head){x.fillStyle=opt.headBg||'#d64541';x.fillRect(0,0,w,opt.headH||52);x.fillStyle='#fff';x.font=`${opt.headSize||34}px 'Black Han Sans',sans-serif`;x.fillText(opt.head,18,(opt.headH||52)-14)}
   x.fillStyle=opt.fg||'#23162f';x.font=opt.font||"600 22px system-ui,sans-serif";
   lines.forEach((t,i)=>x.fillText(t,opt.x??18,(opt.y0??90)+i*(opt.lh??36)));
-  const tx=new T.CanvasTexture(c);return tx;
+  });
 }
 /* ===== BG-THEME v1: 실내 암벽장 배경 (tools/patch_bg.py 가 bg_module.js 를 그대로 넣음) =====
    방 크기·스폰·관중 자리·루트 자리·게임 판정은 예전과 같고, 보이는 것만 새로 만듦.
@@ -2644,7 +2653,7 @@ function buildGym(){
     hold('jug',-9.62,2.78,.085,C(P.deco[0]),{z:.14,ink:.008});hold('crimp',-.9,1.72,.07,C(P.deco[1]),{z:.12,ink:.007});hold('sloper',3.25,2.33,.08,C(P.deco[3]),{z:.13,ink:.008})}
   /* START / 난이도 / TOP 표 (글자는 예전 그대로) */
   {const tag=(txt,w,h,cw,ch,size,col)=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;const q=c.getContext('2d');
-      q.fillStyle=col;q.fillRect(0,0,cw,ch);q.fillStyle='#fff8ee';q.fillRect(7,7,cw-14,ch-14);q.fillStyle='#1a0f24';q.textAlign='center';q.textBaseline='middle';q.font=`${size}px 'Black Han Sans',sans-serif`;q.fillText(txt,cw/2,ch/2+3);return new T.CanvasTexture(c)};
+      return redrawable(new T.CanvasTexture(c),()=>{q.fillStyle=col;q.fillRect(0,0,cw,ch);q.fillStyle='#fff8ee';q.fillRect(7,7,cw-14,ch-14);q.fillStyle='#1a0f24';q.textAlign='center';q.textBaseline='middle';q.font=`${size}px 'Black Han Sans',sans-serif`;q.fillText(txt,cw/2,ch/2+3)})};
     for(const p of PROBLEMS){
       sign(tag('TOP',.56,.25,144,66,46,p.css),.56,.25,p.x,WALL_H-.69,D+.02);
       sign(tag(p.grade,.42,.23,120,66,46,p.css),.42,.23,p.x+.58,.73,D+.02);
@@ -2778,20 +2787,20 @@ function buildGym(){
 function addDecor(g,M,B,box3,blob){
   const P=BG_PAL,C=bgRGB,frame=C(P.frame),woodD=C(P.woodD);
   // neon gym sign above the wall
-  const sc=document.createElement('canvas');sc.width=1024;sc.height=160;const x=sc.getContext('2d');
-  x.fillStyle=P.signBg;x.fillRect(0,0,1024,160);x.strokeStyle='rgba(255,240,220,.35)';x.lineWidth=5;x.strokeRect(6,6,1012,148);x.textAlign='center';x.textBaseline='middle';
+  const sc=document.createElement('canvas');sc.width=1024;sc.height=160;const x=sc.getContext('2d'),signTx=redrawable(new T.CanvasTexture(sc),()=>{
+  x.clearRect(0,0,1024,160);x.fillStyle=P.signBg;x.fillRect(0,0,1024,160);x.strokeStyle='rgba(255,240,220,.35)';x.lineWidth=5;x.strokeRect(6,6,1012,148);x.textAlign='center';x.textBaseline='middle';
   {const main=GYM?GYM.name:'참교육 클라이밍';let fs=96;x.font=`${fs}px 'Black Han Sans',sans-serif`;while(x.measureText(main).width>960&&fs>40){fs-=4;x.font=`${fs}px 'Black Han Sans',sans-serif`}
    x.shadowColor=P.accentCss;x.shadowBlur=22;x.fillStyle='#ffe9a8';x.fillText(main,512,72)}
-  x.shadowBlur=0;x.font="700 28px system-ui,sans-serif";x.fillStyle=P.mintCss;x.fillText(GYM?'× 참교육 클라이밍 · 매너 지키는 센터':'BOULDERING · 매너 지키는 센터',512,136);
+  x.shadowBlur=0;x.font="700 28px system-ui,sans-serif";x.fillStyle=P.mintCss;x.fillText(GYM?'× 참교육 클라이밍 · 매너 지키는 센터':'BOULDERING · 매너 지키는 센터',512,136)});
   // 바닥 입간판(X배너): 벽 양 끝, 홍보 없으면 센터 안내
-  {const mkStand=(x,z,p)=>{const c=document.createElement('canvas');c.width=300;c.height=600;const q=c.getContext('2d');
+  {const mkStand=(x,z,p)=>{const c=document.createElement('canvas');c.width=300;c.height=600;const q=c.getContext('2d'),standTx=redrawable(new T.CanvasTexture(c),()=>{
      q.fillStyle=p?(p.color||'#7c3aed'):'#1d1230';q.fillRect(0,0,300,600);q.textAlign='center';
      if(p){q.fillStyle='#fff';q.font="700 30px system-ui,sans-serif";q.drawImage(promoLogo(p),60,60,180,180);q.font="52px 'Black Han Sans',sans-serif";
        const words=p.name.split(' ');words.forEach((w,i)=>q.fillText(w,150,320+i*62));q.font="700 30px system-ui,sans-serif";q.fillText('@'+p.handle,150,520);if(p.ad){q.globalAlpha=.55;q.font="700 20px system-ui,sans-serif";q.fillText('광고',150,580);q.globalAlpha=1}}
      else{const nt=x<0?{c:'#d9742f',t:['NEW','신규 세팅','OPEN'],s:['이번 주 B·C 섹터','다같이 깨봐요']}:{c:'#4a4488',t:['매트 위','음식','금지'],s:['물은 OK','음료는 벤치에서']};
        q.fillStyle=nt.c;q.fillRect(0,0,300,600);q.fillStyle='#fff';q.font="62px 'Black Han Sans',sans-serif";nt.t.forEach((w,i)=>q.fillText(w,150,170+i*80));
-       q.font="700 28px system-ui,sans-serif";nt.s.forEach((w,i)=>q.fillText(w,150,470+i*44))}
-     const pl=new T.Mesh(new T.PlaneGeometry(.9,1.8),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));pl.position.set(x,1.05,z);g.add(pl);
+       q.font="700 28px system-ui,sans-serif";nt.s.forEach((w,i)=>q.fillText(w,150,470+i*44))}});
+     const pl=new T.Mesh(new T.PlaneGeometry(.9,1.8),new T.MeshBasicMaterial({map:standTx}));pl.position.set(x,1.05,z);g.add(pl);
      box3(x,.95,z-.12,.04,1.9,.04,0x9a94a6,{rx:.18});box3(x,.03,z,.9,.05,.25,frame);blob(x,z,1.3,.7,.012)};
    mkStand(WALL_X0-.9,MAT_Z1+.6,PROMO_LIST[0]||null);mkStand(WALL_X1+1.6,MAT_Z1+.6,PROMO_LIST[1]||PROMO_LIST[0]||null)}
   // 크루 세로 현수막 (벽 양 끝 · 눈높이) — 위쪽 현수막은 점수판에 가려서 잘 안 보임
@@ -2804,12 +2813,13 @@ function addDecor(g,M,B,box3,blob){
   // 광고 띠 (벽 아랫단 패드 위, 경기장 광고판처럼): 센터 버전이면 그 센터 홍보, 아니면 센터 매너 문구
   {const ad=(GYM&&GYM.sponsor||[]).concat(PROMO_LIST.map(p=>`${p.name} @${p.handle}`));ad.push('착지는 두 발로','브러싱은 다음 사람을 위해','매트 위 낙하 구역 비워주세요');
    const ac=document.createElement('canvas'),q=ac.getContext('2d'),F="700 40px system-ui,sans-serif",line=ad.join('   ·   ')+'      ';
-   q.font=F;const lw=Math.ceil(q.measureText(line).width);ac.width=lw*2;ac.height=80;
+   const tx=new T.CanvasTexture(ac),W=WALL_X1-WALL_X0;tx.wrapS=T.RepeatWrapping;tx.anisotropy=4;
+   redrawable(tx,()=>{q.font=F;const lw=Math.ceil(q.measureText(line).width);if(ac.width!==lw*2||ac.height!==80){tx.dispose();ac.width=lw*2;ac.height=80}   /* 크기가 달라지면 새로 올림 */
    q.fillStyle=P.adBg;q.fillRect(0,0,ac.width,80);q.fillStyle=P.accentCss;q.fillRect(0,0,ac.width,4);q.fillRect(0,76,ac.width,4);
    q.font=F;q.textBaseline='middle';q.fillStyle='#fbefdc';q.fillText(line,0,42);q.fillText(line,lw,42);
-   const tx=new T.CanvasTexture(ac);const W=WALL_X1-WALL_X0;tx.wrapS=T.RepeatWrapping;tx.repeat.set(W/.46/(ac.width/80),1);tx.anisotropy=4;
+   tx.repeat.set(W/.46/(ac.width/80),1)});
    const strip=new T.Mesh(new T.PlaneGeometry(W,.46),new T.MeshBasicMaterial({map:tx}));strip.position.set((WALL_X0+WALL_X1)/2,.3,WALL_Z+.19);g.add(strip)}
-  const sign=new T.Mesh(new T.PlaneGeometry(6.4,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:true}));sign.position.set(-1.5,5.05,WALL_Z+.05);g.add(sign);SIGN=sign;
+  const sign=new T.Mesh(new T.PlaneGeometry(6.4,1),new T.MeshBasicMaterial({map:signTx,transparent:true,depthWrite:true}));sign.position.set(-1.5,5.05,WALL_Z+.05);g.add(sign);SIGN=sign;
   // 홍보 현수막 (간판 양옆) — 등록된 홍보가 없으면 센터 포스터
   {const mkBanner=x=>{const c=document.createElement('canvas');c.width=1024;c.height=240;const tx=new T.CanvasTexture(c);
      const m=new T.Mesh(new T.PlaneGeometry(4.6,1.08),new T.MeshBasicMaterial({map:tx}));m.position.set(x,5.05,WALL_Z+.05);g.add(m);return {c,tx}};
@@ -2830,7 +2840,7 @@ function addDecor(g,M,B,box3,blob){
   const lt=textTex(['낙하 구역 · 앉지 마세요'],512,72,{bg:'rgba(0,0,0,0)',fg:'rgba(255,244,226,.85)',font:"44px 'Black Han Sans',sans-serif",y0:54,x:40});lt.anisotropy=4;
   if(PROMO_LIST.length){[-6.2,3.8].forEach((mx,i)=>{const p=PROMO_LIST[i%PROMO_LIST.length],c=document.createElement('canvas');c.width=c.height=512;const q=c.getContext('2d');
       const draw=()=>{q.clearRect(0,0,512,512);q.globalAlpha=.42;q.drawImage(promoLogo(p,()=>{draw();t.needsUpdate=true}),116,60,280,280);q.fillStyle='#fff';q.textAlign='center';q.font="50px 'Black Han Sans',sans-serif";q.fillText(p.name,256,420)};
-      const t=new T.CanvasTexture(c);draw();const d=new T.Mesh(new T.PlaneGeometry(2.3,2.3),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(mx,.075,(WALL_Z+MAT_Z1)/2+.3);g.add(d)})}
+      const t=new T.CanvasTexture(c);redrawable(t,draw);const d=new T.Mesh(new T.PlaneGeometry(2.3,2.3),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(mx,.075,(WALL_Z+MAT_Z1)/2+.3);g.add(d)})}
   for(const fx of [-10,-1.5,7]){const d=new T.Mesh(new T.PlaneGeometry(3,.42),new T.MeshBasicMaterial({map:lt,transparent:true,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(fx,.07,MAT_Z1-.55);g.add(d)}
 }
 /* 다시 만들 때(글꼴이 늦게 온 뒤) 옛 방의 버퍼·그림을 비움. 공유 텍스처는 다시 쓰면 다시 올라감 */
@@ -4399,6 +4409,42 @@ const ONO={punch:['크림프 펀치!','핀치 잽!','언더클링 어퍼!','사�
 let S=null,best=loadBest(),running=false,viewMode='3rd';
 const v3=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 
+/* 관중·직원·벽 타는 회원은 판마다 새로 만들지 않고 다시 씀: '시작'을 누른 순간 다시 만드느라 화면이 멈추던 것.
+   처음 만들었을 때의 모습(뼈·크기·재질·붙은 물건)을 적어 두었다가 다시 쓸 때 그대로 되돌림 */
+const CAST=new Map(),PARK=new T.Group();let castFor='';   /* PARK: 화면에 없는 동안 두는 곳(씬에 안 넣음). 부모가 있으면 키트가 버퍼를 안 지움 */
+function castSnap(m){const nodes=[];m.root.traverse(o=>nodes.push({o,up:o.parent,p:o.position.clone(),r:o.rotation.clone(),s:o.scale.clone(),v:o.visible}));
+  return{nodes,has:new Set(nodes.map(n=>n.o)),own:Object.assign({},m),mats:m.mats.filter(t=>t&&t.isMaterial).map(t=>({t,tr:t.transparent,op:t.opacity}))}}
+function castReset(c){const{m,snap}=c;
+  if(m.disposed||snap.nodes.some((n,i)=>i&&n.o.parent!==n.up))return false;   /* 부품이 떨어져 나갔으면(모자) 새로 만듦 */
+  for(const n of snap.nodes){for(let i=n.o.children.length-1;i>=0;i--){const k=n.o.children[i];if(!snap.has.has(k)){n.o.remove(k);k.geometry&&k.geometry.dispose();k.material&&k.material.dispose&&k.material.dispose()}}   /* 손자국처럼 판 중에 붙은 것 */
+    n.o.position.copy(n.p);n.o.rotation.copy(n.r);n.o.scale.copy(n.s);n.o.visible=n.v}
+  for(const x of snap.mats){if(x.t.transparent!==x.tr){x.t.transparent=x.tr;x.t.needsUpdate=true}x.t.opacity=x.op;const e=x.t.emissive;if(e){e.setHex(0);e.setRGB(0,0,0)}}   /* 번쩍임·물든 색 끔 (회원 재질의 emissive 는 색이 아니라 함수 둘) */
+  for(const k in m)if(!(k in snap.own))delete m[k];Object.assign(m,snap.own);return true}
+function castFree(m){PARK.remove(m.root,m.shadow);scene.remove(m.root,m.shadow);if(m.kit)m.kit.dispose(m);else m.root.traverse(o=>o.geometry&&o.geometry.dispose())}   /* 예전(상자) 캐릭터도 그래픽 메모리를 돌려줌 */
+function castGet(key,make){
+  const kind=(useKit?1:0)+'|'+(useHero?1:0);if(kind!==castFor){CAST.forEach(c=>castFree(c.m));CAST.clear();castFor=kind}   /* 모델 파일이 늦게 온 경우엔 새 모델로 */
+  let c=CAST.get(key);if(c&&!castReset(c)){castFree(c.m);c=null}
+  if(!c){const m=make();c={m,make,snap:castSnap(m)};CAST.set(key,c)}
+  return c.m}
+function castPark(){CAST.forEach(c=>PARK.add(c.m.root,c.m.shadow));for(const c of RETIRED.splice(0)){castReset(c);castFree(c.m)}}
+/* 결과 화면이 떠 있는 동안 회원 8명까지(네 프레임에 한 명) 새로 만들어 둠: 다음 판엔 예전처럼 새 얼굴·머리가 섞이되
+   '시작'을 누른 순간에는 만들지 않음. 바뀌기 전 모델은 판을 치울 때 지움 */
+const RETIRED=[];let castTurn=0;
+function castFresh(){if((S.freshN||0)>=8||(S.freshF=(S.freshF||0)+1)%4)return;
+  const keys=[...CAST.keys()].filter(k=>k!=='staff').sort();if(!keys.length)return;
+  const key=keys[castTurn++%keys.length],c=CAST.get(key);S.freshN=(S.freshN||0)+1;
+  RETIRED.push(c);CAST.delete(key);const m=castGet(key,c.make);PARK.add(m.root,m.shadow)}
+/* 첫 화면 미리보기에 나올 회원은 한 프레임에 한 명씩 만들어 둔 뒤 미리보기를 시작 (한꺼번에 만들면 느린 폰에서 첫 화면이 멈춤) */
+function castWarm(then){
+  const jobs=CROWD_SPOTS.map((_,i)=>['crowd'+i,()=>makePerson(CROWD_LOOKS[i%CROWD_LOOKS.length])]).concat([['staff',makeStaffModel]],[0,1,2].map(i=>['inno'+i,()=>makePerson(INNO_LOOKS[i])]));
+  let i=0,was='';
+  const step=()=>{
+    if(S||document.getElementById('title').hidden)return then();   /* 그 전에 시작했으면 남은 건 newGame 이 만듦 */
+    useHero=!!HERO;useKit=!!npcKit;const kind=useKit+'|'+useHero;if(kind!==was){was=kind;i=0}
+    if(i>=jobs.length)return then();
+    const[k,make]=jobs[i++],m=castGet(k,make);PARK.add(m.root,m.shadow);requestAnimationFrame(step)};
+  step()}
+
 function newGame(){useHero=!!HERO;useKit=!!npcKit;
   cv.classList.remove('dead');{const d=document.getElementById('deathTxt');d.hidden=true;d.classList.remove('on')}
   if(S)disposeGame();
@@ -4413,7 +4459,7 @@ function newGame(){useHero=!!HERO;useKit=!!npcKit;
   PROBLEMS.forEach(p=>p.cd=0);
   S.crowd=makeCrowd();S.walkers=[];S.walkerT=2;S.warnCD=0;S.staff=makeStaff();S.pickups=[];S.hl=null;S.ult=0;hlReq=null;S.grat=0;S.perks={};S.paused=false;S.perkT=0;
   PROBLEMS.forEach(pr=>pr.hog=null);
-  [-9,-2,4.5].forEach((x,i)=>{const m=makePerson(INNO_LOOKS[i]);scene.add(m.root);scene.add(m.shadow);
+  [-9,-2,4.5].forEach((x,i)=>{const m=castGet('inno'+i,()=>makePerson(INNO_LOOKS[i]));scene.add(m.root);scene.add(m.shadow);
     S.inno.push({isInno:true,pos:v3(x,.4+i*.7,CLIMB_Z),vel:v3(),state:'climb',dir:1,speed:rand(.45,.65),t:rand(0,5),m,scared:0,rest:0,head:Math.PI,spin:0,knocked:false})});
   camYaw=0;camPitch=.4;
 }
@@ -4424,6 +4470,7 @@ function disposeGame(){{const lc=document.getElementById('loveCut');if(lc)lc.hid
   document.getElementById('combo').textContent='';pops.forEach(p=>p.d.remove());pops.length=0;betas.forEach(b=>b.d.remove());betas.length=0;fxReset();
   parts.forEach(q=>scene.remove(q.m));parts.length=0;
   if(promptEl)promptEl.style.display='none';
+  castPark();readyDrop();
 }
 const hudNum=n=>n<1e6?n.toLocaleString():n<1e8?Math.floor(n/1e4).toLocaleString()+'만':(Math.floor(n/1e6)/100).toFixed(2)+'억';
 function addScore(n){if(S.over)return 0;const m=(S.p.fireT>0?2:1)*(S.ev?S.ev.mul:1);S.score+=Math.round(n*m);return Math.round(n*m)}
@@ -4558,7 +4605,7 @@ const CROWD_LOOKS=[{skin:0xe8c09a,shirt:0xff6b6b,pants:0x2d2d33,hair:0x3b2416,sh
   {skin:0xc58b5c,shirt:0x8d99ae,pants:0x2b2d42,hat:'beanie',hatC:0x2b2d42,shoe:0x111111},{skin:0xe6bb93,shirt:0xef476f,pants:0x1d3557,hair:0x6b4226,shoe:0xeeeeee,pony:true}];
 const CHEER_LINES=['와아아!!','사이다!!','속이 다 시원하네','박수 박수!!','레전드다','저 사람 누구야?','매너 지켜라~!','브라보!!','이게 참교육이지','10년 묵은 체증이...','가보자고!!','나이스 무브~','이게 베타지','저 무브 영상 찍어놔','완등 각!!','캬 힐훅 미쳤다','저분 몇 년 하셨어요?','오늘 센터 물 좋네','쌤 저거 어떻게 해요?'];
 function makeCrowd(){
-  return CROWD_SPOTS.map(([x,z,h,kind],i)=>{const m=makePerson(CROWD_LOOKS[i%CROWD_LOOKS.length]);scene.add(m.root);scene.add(m.shadow);
+  return CROWD_SPOTS.map(([x,z,h,kind],i)=>{const m=castGet('crowd'+i,()=>makePerson(CROWD_LOOKS[i%CROWD_LOOKS.length]));scene.add(m.root);scene.add(m.shadow);
     m.phone.visible=kind===1;return{pos:v3(x,0,z),head:h,m,t:rand(0,5),kind,cheerT:0,booT:0,isCrowd:true}});
 }
 function cheer(level){
@@ -4712,9 +4759,12 @@ const REWARDS=[
 ];
 const STAFF_CLAP=['나이스!!','감사합니다!!','속이 다 시원하네요','최고예요!'];
 const STAFF_CRY=['흑... 10년 묵은 체증이...','제가 못 하던 걸 ㅠㅠ','사장님한테 꼭 말할게요 ㅠㅠ','감동이에요 진짜 ㅠㅠㅠ','이 센터의 영웅이세요...'];
-function makeStaff(){
+function makeStaffModel(){
   const m=makePerson({role:'staff',skin:0xd8a77c,shirt:0x0d7a3c,pants:0x222222,hair:0x1a1a1a,shoe:0xf4f1ea});
   const card=new T.Mesh(new T.BoxGeometry(.09,.12,.02),new T.MeshBasicMaterial({color:0xffffff}));card.position.set(0,.22,m.pz||.14);if(m.kit)kitStick(m,card,.09,.12,.02);m.body.add(card);
+  return m}
+function makeStaff(){
+  const m=castGet('staff',makeStaffModel);
   scene.add(m.root);scene.add(m.shadow);
   return{pos:v3(RX1-1.15,0,.5),head:-Math.PI/2,m,t:0,mood:'idle',moodT:0,tag:mkLbl('tag staff','직원')};
 }
@@ -4767,11 +4817,27 @@ const markerGeo=(()=>{const base=new T.ConeGeometry(.13,.28,4).toNonIndexed().at
   layer(1.62,1.5,0x170c27,true);layer(1.32,1.25,0xffffff,true);layer(1,1,0xff3b30,false);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g})();
 const markerMat=new T.MeshBasicMaterial({vertexColors:true,depthTest:false,transparent:true});
+function villainLook(type,gi,force){
+  let look=LOOK_VARS[type]?LOOK_VARS[type][gi%LOOK_VARS[type].length]:LOOKS[type];if(XMAS&&type!=='boss')look=Object.assign({},look,{hat:'santa'});
+  const bossIdx=force?({base:1,stink:2,close:0})[force]:Math.floor(((S&&S.wave)||5)/5)%3,stink=type==='boss'&&bossIdx===2,close=type==='boss'&&bossIdx===0;
+  return{stink,close,look:stink?LOOKS.stinkboss:close?LOOKS.closeboss:look,size:VT[type].s||1}}
+/* 빌런은 웨이브가 시작될 때(배너가 뜬 동안) 세 프레임에 한 명씩 미리 만들어 두고, 나올 때 꺼내 씀: 싸우는 중에 새로 만드느라 끊기던 것 */
+const READY=new Map();let readyN=0;
+const readyKey=(look,size)=>size+JSON.stringify(look);
+function readyPerson(look,size){const k=readyKey(look,size),a=READY.get(k);if(a&&a.length){readyN--;return a.pop()}
+  const i=S&&S.plan?S.plan.findIndex(j=>j.key===k):-1;if(i>=0)S.plan.splice(i,1);return makePerson(look,size)}
+function readyDrop(){READY.forEach(a=>a.forEach(m=>{if(m.kit)m.kit.dispose(m)}));READY.clear();readyN=0}
+function readyPlan(){readyDrop();S.plan=[];
+  for(let t of S.queue){let force=null;if(String(t).startsWith('boss:')){force=t.slice(5);t='boss'}
+    for(let gi=0,n=GROUPS.has(t)?(t==='couple'?2:3):1;gi<n;gi++){const v=villainLook(t,gi,force);S.plan.push({t,look:v.look,size:v.size,key:readyKey(v.look,v.size)})}}}
+function readyStep(){if(readyN>=12||!S.queue.length||!S.plan||!S.plan.length)return;
+  if((S.planF=(S.planF||0)+1)%3)return;   /* 세 프레임에 한 명: 연달아 만들면 그동안 계속 느려짐 */
+  const j=S.plan.shift(),m=makePerson(j.look,j.size);if(j.t==='earphone'&&m.kit)m.kit.wear(m,'headphones',0x1d1d22);
+  let a=READY.get(j.key);if(!a)READY.set(j.key,a=[]);a.push(m);readyN++}
 function spawn(type,opt){
   let force=null;if(typeof type==='string'&&type.startsWith('boss:')){force=type.slice(5);type='boss'}
-  let gi=opt?opt.gi:0,look=LOOK_VARS[type]?LOOK_VARS[type][gi%LOOK_VARS[type].length]:LOOKS[type];if(XMAS&&type!=='boss')look=Object.assign({},look,{hat:'santa'});
-  const bossIdx=force?({base:1,stink:2,close:0})[force]:Math.floor(((S&&S.wave)||5)/5)%3,stink=type==='boss'&&bossIdx===2,close=type==='boss'&&bossIdx===0;
-  const d=VT[type],m=makePerson(stink?LOOKS.stinkboss:close?LOOKS.closeboss:look,d.s||1);scene.add(m.root);scene.add(m.shadow);
+  const gi=opt?opt.gi:0,{stink,close,look,size}=villainLook(type,gi,force);
+  const d=VT[type],m=readyPerson(look,size);scene.add(m.root);scene.add(m.shadow);
   const w=S?S.wave:1;const hp0=d.hp+(modIs('hp')?(type==='boss'?4:1):0)+(type==='boss'?bossBonus(w):hpBonus(w));
   const v={type,name:d.name,hp:hp0,max:hp0,pos:v3(RX1-.6,0,rand(DOOR.z0+.4,DOOR.z1-.4)),vel:v3(),head:-Math.PI/2,s:d.s||1,heavy:!!d.heavy,
     state:'enter',t:0,anim:rand(0,5),onWall:false,ko:false,flash:0,m,spinAxis:v3(1,0,0),spin:0,
@@ -4818,7 +4884,7 @@ function startWave(){
   else if(!S.daily){const k=waveCount(n);list=[];for(let i=0;i<k;i++)list.push(pick(['sitter','sitter','chalker','crowder','sprayer','dumper','filmer','locker','hogger','thief','screamer','spoiler','chalkhand','chatter','photogroup','couple','matwalker','matwalker','barefoot','cutter','earphone','toiletshoe']));const th=n>=17&&n%10===7?THEMES[Math.floor((n-17)/10)%THEMES.length]:null;if(th){S.theme=th[0];list=list.map((x,i)=>th[1+i%(th.length-1)])}else S.theme=null;
     if(n%5===0)list.unshift('boss');if(n%50===0){const vs=['boss:base','boss:stink','boss:close'];list=list.filter(x=>x!=='boss');list.unshift(...(n%100===0?vs:['boss:base','boss:stink']))}}
   if(!S.daily&&S.wave>=6&&S.wave%5&&!S.theme&&Math.random()<.35){S.ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];if(S.ev.k==='setting'){S.walkerT=2;[0,500,1000].forEach(d=>setTimeout(()=>{if(S&&!S.over&&S.walkers.length<6)spawnWalker()},d))}setTimeout(()=>{if(S&&S.ev){crowdMurmur(S.ev.crowd,.5);sfx('clear')}},700)}
-  S.queue=list;S.spawnT=.35;
+  S.queue=list;S.spawnT=.35;readyPlan();
   banner((S.daily?'⚡ ':'')+`WAVE ${n}`,S.daily?(list.some(x=>String(x).startsWith('boss'))?'오늘의 보스 등장!':`오늘의 라인업 · 빌런 ${list.length}명`):n<=WAVE_HINT.length?WAVE_HINT[n-1]:n%50===0?'⚠ 보스 러시!! 대마왕들이 한꺼번에 왔다':S.theme?`🎪 테마 웨이브: ${S.theme}`:(list.includes('boss')?(Math.floor(n/5)%3===2?'👟 발냄새 대마왕 등장!! 초록 구름 속엔 들어가지 마':Math.floor(n/5)%3===0?'🌙 마감 대마왕 등장!! 불 다 꺼지기 전에 퇴근시켜라':'텃세 대마왕 재등장. 이번엔 부하도 많다'):`빌런 ${list.length}명 출몰`),2.6);
   if(S.ev)banner(S.ev.t,`WAVE ${n} · ${S.ev.d}`,2.8,'#ffcb45');
 }
@@ -6001,6 +6067,7 @@ function update(dt){
     S.mental-=VT[v.type].drain*1.5*(1+v.annoyT/10)*drainMul(S.wave)*gdt*Math.pow(.7,pk('mind'));
   }
   updateObjs(gdt);
+  readyStep();
   for(const n of S.inno)updateInno(n,gdt);
   updateWalkers(gdt);updateStaff(gdt);updatePickups(gdt);S.warnCD-=gdt;
   for(const c of S.crowd){c.t+=gdt;if(c.cheerT>0)c.cheerT-=gdt;if(c.booT>0)c.booT-=gdt;if(c.sayT>0){c.sayT-=gdt;if(c.sayT<=0&&c.sayEl)c.sayEl.style.display='none'}}
@@ -6166,7 +6233,7 @@ function syncScene(){
     putBeta(b,hp);if(b.t>b.life){b.d.remove();betas.splice(i,1)}}
   // interact prompt / hints ('멱살 잡기' 안내는 공격 중엔 숨기고, 세 번 잡은 뒤엔 안 띄움)
   if(p.held&&!S.wasHeld)S.grabN=(S.grabN||0)+1;S.wasHeld=!!p.held;
-  if(!promptEl){promptEl=mkLbl('prompt')}
+  if(!promptEl){promptEl=quiet(mkLbl('prompt'))}
   if(S.death||S.over)promptEl.style.display='none';   /* 쓰러진 화면엔 펌프·안내 없음 (p3 feel F3-m3) */
   else if(!p.charging&&input.atk&&S.ult<100&&p.state==='ground'&&!p.act&&!(p.lockT>0)&&!p.shockT&&(p.atkHoldDry=(p.atkHoldDry||0)+1/60)>.5){promptEl.textContent=`필살기 게이지 ${Math.floor(S.ult)}% · 빌런을 때려서 채우기`;promptEl.style.color='#dcef1f';placeLbl(promptEl,p.pos.x,p.pos.y+2.35,p.pos.z)}
   else if(p.charging){if(!input.atk)p.atkHoldDry=0;promptEl.textContent='체외충격파 충전...';promptEl.style.color='#dcef1f';placeLbl(promptEl,p.pos.x,p.pos.y+2.35,p.pos.z)}
@@ -6784,12 +6851,76 @@ function updSnow(dt,now){if(!snow)return;const a=snow.geometry.attributes.positi
   for(let i=0;i<a.length;i+=3){a[i+1]-=dt*(.5+(i%7)*.06);a[i]+=Math.sin(now/900+i)*dt*.15;if(a[i+1]<0){a[i+1]=7;a[i]=rand(RX0,RX1);a[i+2]=rand(WALL_Z,RZ1)}
     if(hero&&(a[i]-cp.x)*_sd.x+(a[i+1]-cp.y)*_sd.y+(a[i+2]-cp.z)*_sd.z<hd){const k=rand(1.5,12);a[i]=clamp(hero.x+_sd.x*k+rand(-4,4),RX0,RX1);a[i+2]=clamp(hero.z+_sd.z*k+rand(-4,4),WALL_Z,RZ1);a[i+1]=rand(.5,7)}}
   snow.geometry.attributes.position.needsUpdate=true;if(gymGroup&&gymGroup.userData.xlights){const L=gymGroup.userData.xlights;for(let k=0;k<L.length;k++)L[k].visible=((k+Math.floor(now/450))%3)!==0}}
-/* 폰 성능 자동 조절: 게임 중 3초 평균이 느리면 ① 회원 외곽선 끄기 → ② 화면 해상도 낮추기 (한 번씩만) */
-const PERF={acc:0,n:0,step:0};
-function perfWatch(raw){if(!S||S.demo||!running||document.hidden||raw>250)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<3000)return;
-  const avg=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;if(avg<40||PERF.step>=2)return;PERF.step++;   /* 40ms = 25fps 아래만. 저전력 모드 등 30fps 고정 기기는 그대로 */
-  if(PERF.step===1){bgLowPerf();renderer.setPixelRatio(Math.min(1.2,window.devicePixelRatio||1));resize()}   /* 먼저 해상도만: 캐릭터 외곽선을 끄면 주인공과 그림체가 달라 보임 */
-  else{if(typeof OUTLN!=='undefined')OUTLN.visible=false;if(npcKit)npcKit.setOutline(false);renderer.setPixelRatio(1);resize()}}
+/* 폰 성능 자동 조절: 바꾸는 것은 화면 해상도뿐 (터치 기기 1.5 → 1.25 → 1.0). 외곽선·방·효과는 절대 끄지 않음.
+   · 실제로 싸우는 시간만 잼 (판 시작 4초, 일시정지·결과 화면, 앱을 벗어난 시간, 해상도를 바꾼 직후는 뺌)
+   · 2초마다 평균(가장 느린 5%는 뺌). 26ms(38fps)보다 느린 게 두 번 이어지면 '시험': 한 단계 낮춰 1.5초 보고,
+     10% 넘게 빨라졌으면 다시 올려 1.5초 더 봄. 올리니 15% 넘게 느려질 때만 낮춘 채로 둠 (싸움이 잠깐 무거웠던 것과 구별).
+     안 빨라지면 한 단계 더, 그래도 아니면 원래대로 (30fps 고정·저전력 모드·CPU 가 느린 기기는 해상도를 낮춰도 소용없음).
+     소용없었던 속도는 한동안 다시 시험하지 않음
+   · 낮춘 상태에서는 여유가 8초 이어지거나 30초가 지나면 한 단계 올려 봄. 느려지면 다시 낮춰서 그게 해상도 탓인지 확인.
+     해상도 탓이면 다음 시도는 두 배 뒤에 (최대 8분) */
+const PERF={step:0,t:0,run:null,skip:0,sum:0,buf:[],slow:0,good:0,aged:0,probe:null,floor:0,floorTill:0,floorWait:90000,upAt:0,upWait:10000,climbed:-1e9};
+const PERF_PR=(()=>{const b=Math.min(isTouch?1.5:2,window.devicePixelRatio||1);return[b,...[1.25,1].filter(r=>r<b-.05)]})();
+function perfDrop(skip){PERF.sum=0;PERF.buf.length=0;PERF.skip=Math.max(PERF.skip,skip)}
+function perfStep(i){PERF.step=i;perfDrop(600);renderer.setPixelRatio(PERF_PR[i]);resize()}
+function perfWatch(raw){
+  if(FPS)fpsTick(raw);
+  if(!S||S.demo||!running||document.hidden||S.paused||S.over||raw>250){perfDrop(600);return}
+  const P=PERF;
+  if(P.run!==S){P.run=S;P.slow=P.good=0;if(P.probe){perfStep(P.probe.from);P.probe=null}perfDrop(4000)}
+  if(P.skip>0){P.skip-=raw;return}
+  P.t+=raw;P.sum+=raw;P.buf.push(raw);if(P.sum<(P.probe?1500:2000))return;
+  const b=P.buf.sort((a,c)=>a-c),n=Math.ceil(b.length*.95);let s=0;for(let i=0;i<n;i++)s+=b[i];
+  P.sum=0;b.length=0;perfJudge(s/n)}
+/* 이 속도(ms)에서는 해상도가 소용없었음 → 한동안(90초, 되풀이되면 두 배씩 최대 10분) 다시 시험하지 않음 */
+function perfKeep(ms){const P=PERF;P.floor=ms;P.floorTill=P.t+P.floorWait;P.floorWait=Math.min(P.floorWait*2,600000)}
+function perfJudge(ms){
+  const P=PERF,low=PERF_PR.length-1,pr=P.probe;
+  if(pr){P.slow=P.good=0;
+    if(pr.down){
+      if(pr.check){P.probe=null;                                        /* 다시 올려 본 결과 */
+        if(ms>=pr.low*1.15){if(P.t-P.climbed<60000){P.upWait=Math.min(P.upWait*2,480000);P.climbed=-1e9}   /* 올렸다가 1분 안에 다시 낮춤 → 다음 시도는 더 뒤에 */
+          P.upAt=P.t+P.upWait;perfStep(pr.check)}
+        else perfKeep(ms)}
+      else if(ms<=pr.before*.9){pr.low=ms;pr.check=P.step;perfStep(pr.from)}   /* 빨라진 듯 → 올려서 확인 */
+      else if(P.step<low)perfStep(P.step+1);                             /* 한 단계 더 */
+      else{P.probe=null;perfKeep(pr.before);perfStep(pr.from)}
+    }else if(pr.high){P.probe=null;                                       /* 올리니 느려져서 다시 낮춰 본 결과 */
+      if(ms<=pr.high*.9){P.upWait=Math.min(P.upWait*2,480000);P.upAt=P.t+P.upWait}   /* 낮추니 빨라짐 → 해상도 탓 */
+      else{P.upAt=P.t+10000;P.climbed=P.t;perfStep(pr.from-1)}            /* 낮춰도 그대로 → 싸움이 무거워진 것. 올린 채로 */
+    }else if(ms>Math.max(pr.before*1.1,23)){pr.high=ms;perfStep(pr.from)}
+    else{P.probe=null;P.upAt=P.t+10000;P.climbed=P.t}
+    return}
+  P.slow=ms>26&&!(P.t<P.floorTill&&ms<=P.floor*1.12)?P.slow+1:0;
+  if(P.slow>=2&&P.step<low){P.probe={down:true,from:P.step,before:ms};P.slow=P.good=0;perfStep(P.step+1);return}
+  if(!P.step)return;
+  P.good=ms<20?P.good+1:0;P.aged++;
+  if((P.good>=4||P.aged>=15)&&P.t>=P.upAt){P.probe={down:false,from:P.step,before:ms};P.good=P.aged=0;perfStep(P.step-1)}}
+/* 주소에 ?fps=1 이 있을 때만: 초당 프레임·가장 긴 프레임·화질 단계·그리기 횟수·삼각형 수 (폰에서 실제 숫자를 읽어 알려 주기용) */
+const FPS=/[?&]fps=1(&|$)/.test(location.search)?{sum:0,n:0,max:0,calls:0,tris:0,el:null}:null;
+function fpsTick(raw){
+  if(raw>1000)return;
+  if(!FPS.el){const d=FPS.el=document.createElement('div');d.id='fpsBox';d.style.cssText='position:fixed;left:6px;top:calc(env(safe-area-inset-top,0px) + 104px);z-index:99;pointer-events:none;white-space:pre;font:700 11px/1.4 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.7);padding:3px 6px;border-radius:5px';document.body.appendChild(d)}
+  FPS.sum+=raw;FPS.n++;if(raw>FPS.max)FPS.max=raw;if(FPS.sum<500)return;
+  FPS.el.textContent=`${Math.round(1000*FPS.n/FPS.sum)} fps · 최장 ${Math.round(FPS.max)}ms\n화질 ${PERF.step}단계 (x${PERF_PR[PERF.step].toFixed(2)})\ndraw ${FPS.calls} · tri ${Math.round(FPS.tris/1000)}k`;
+  FPS.sum=FPS.n=FPS.max=0}
+/* 같은 글자를 다시 써도 글자 노드가 새로 만들어져 레이아웃을 다시 계산함 → 달라졌을 때만 씀 (점수판·콤보·안내) */
+const TEXT=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+function quiet(el){Object.defineProperty(el,'textContent',{configurable:true,get:TEXT.get,set(v){const s=v==null?'':String(v);if(TEXT.get.call(this)!==s)TEXT.set.call(this,s)}});return el}
+for(const id of ['waveTxt','fireTxt','rushClock','vsTxt','scoreTxt','scoreAdd','bestTxt','combo'])quiet(document.getElementById(id));
+/* 안 보이는 게임 화면은 덜 그림 (게임 장면만. 다른 그리기는 그대로)
+   · 일시정지: 1.2초 동안은 그대로 그리고(카메라가 자리를 잡음), 그 뒤엔 2초에 한 번만 (화면 크기가 바뀌거나 앱에 돌아오면 다시 1.2초)
+   · 결과 화면 뒤: 덮개가 불투명하면 0.5초에 한 번, 비치면 초당 30장까지 */
+{const draw=renderer.render.bind(renderer),over=document.getElementById('over');let at=-1e9,until=0,held=false,solid=null;
+  const redraw=()=>{until=last+1200};for(const e of ['resize','orientationchange'])addEventListener(e,redraw);document.addEventListener('visibilitychange',redraw);cv.addEventListener('webglcontextrestored',redraw);
+  renderer.render=(sc,cam)=>{
+    if(sc===scene&&cam===camera){
+      let gap=0;   /* 하이라이트 사진을 뜨려는 프레임(hlReq)은 언제나 그림: 안 그리고 읽으면 빈 사진 */
+      if(S&&S.userPause&&!hlReq){if(!held){held=true;redraw()}if(last>until)gap=2000}
+      else{held=false;if(S&&S.over&&!over.hidden&&!hlReq){castFresh();if(solid===null)solid=/^rgb\(/.test(getComputedStyle(over).backgroundColor);gap=solid?500:30}}
+      if(gap&&last-at<gap)return;at=last}
+    draw(sc,cam);
+    if(FPS&&sc===scene){FPS.calls=renderer.info.render.calls;FPS.tris=renderer.info.render.triangles}}}
 /* 닌자 잔상: 주인공 복제본 몇 개를 반투명으로 남겨 '사삭' 순간이동 느낌 */
 /* 돌진(블링크) 이동 중에만 2~3개: 텍스처 없는 하늘색 단색, 더하기 합성, 0.35 → 0 (0.12초). 지금 주인공과 같은 리그로 만들고 뼈 수가 다르면 새로 */
 const GH=[];let ghMat=null,ghDepth=null;
@@ -6959,7 +7090,7 @@ let modelsDone=false,modelsGaveUp=false,held=null;
 const modelsIn=Promise.all([npcIn.then(()=>npcKit?0:loadHero()),
   Promise.all([hpIn,haIn]).then(loadV1).then(()=>heroHP()?0:loadHero())]).catch(()=>{});
 modelsIn.then(()=>{modelsDone=true;if(!held&&S&&S.demo){stopDemo();startDemo()}});   /* 상자 캐릭터로 돌던 타이틀 데모도 새 모델로 */
-Promise.race([modelsIn,new Promise(r=>setTimeout(r,4000))]).then(()=>setTimeout(startDemo,300));
+Promise.race([modelsIn,new Promise(r=>setTimeout(r,4000))]).then(()=>setTimeout(()=>castWarm(startDemo),300));
 /* 모델이 아직 오는 중에 시작을 누르면: 상자 캐릭터로 시작하지 않고, 누른 버튼에 안내를 띄운 뒤 다 오면(최대 10초) 스스로 시작.
    소리는 누른 그 순간에 켬 (브라우저는 터치 없이 소리를 안 켜 줌) */
 function holdStart(btn,go){
@@ -7017,7 +7148,7 @@ document.getElementById('retryBtn').addEventListener('click',e=>startFrom(e.curr
 addEventListener('keydown',e=>{if(e.code==='Enter'){if(!document.getElementById('nameUI').hidden||held)return;if(!document.getElementById('title').hidden)startFrom(document.getElementById(DAILY_Q?'startDaily':'start3'),()=>begin('3rd',!!DAILY_Q));else if(!document.getElementById('over').hidden)startFrom(document.getElementById('retryBtn'),()=>begin())}});
 // title backdrop: gym with a couple of climbers
 gymGroup=buildGym();scene.add(gymGroup);
-(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{scene.remove(gymGroup);disposeGym(gymGroup);gymGroup=buildGym();scene.add(gymGroup)});
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{fontsDone=true;for(const f of FONT_REDRAW)f();FONT_REDRAW.length=0});
 requestAnimationFrame(frame);
 // 타이틀 화면: 처음 누르는 순간 잔잔한 음악 (브라우저는 터치 전 소리를 막음)
 function titleMusic(){if(BGM.iv||document.getElementById('title').hidden)return;initAudio();if(!AC)return;if(AC.state==='suspended')AC.resume();bgmStart('title')}
