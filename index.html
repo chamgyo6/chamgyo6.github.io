@@ -5184,7 +5184,7 @@ function npcParts(look,body,mats){
   const ms=(n,ol=n!=='nhead')=>{const src=HERO.g[n],L=HERO.lab[n],B=HERO.col[n],c=new Uint8Array(B.length);
     const p8=Object.assign({},pal,{8:/armLU|armRU/.test(n)&&!look.tank?sh:sk});
     for(let i=0;i<L.length;i++){const l=L[i];if(l===5){c[i*3]=B[i*3];c[i*3+1]=B[i*3+1];c[i*3+2]=B[i*3+2]}else{const q=p8[l],f=B[i*3]/128;c[i*3]=Math.min(255,q[0]*f);c[i*3+1]=Math.min(255,q[1]*f);c[i*3+2]=Math.min(255,q[2]*f)}}
-    const ge=new T.BufferGeometry();ge.setAttribute('position',src.attributes.position);ge.setAttribute('normal',src.attributes.normal);ge.setIndex(src.index);ge.setAttribute('color',new T.BufferAttribute(c,3,true));
+    const ge=new T.BufferGeometry();ge.setAttribute('position',src.attributes.position);ge.setAttribute('normal',src.attributes.normal);ge.setIndex(src.index);ge.setAttribute('color',new T.BufferAttribute(c,3,true));ge.userData.borrowed=1;
     return ol?outlined(ge,mat,OUTLN):new T.Mesh(ge,mat)};
   body.add(ms('nbody'));if(look.bag)body.add(ms('nbag'));
   const L=heroLimbs(body,ms,'n');
@@ -5880,7 +5880,7 @@ function flyShoe(v,dir){if(parts.length>480)return;const m=new T.Mesh(shoeGeo,ne
 // 12월: 산타 모자 쓴 빌런을 날리면 모자가 빙글빙글 날아가 바닥에 툭 (신발 물리 재사용)
 function flyHat(v,dir){const real=v.m.hat,h=real||v.xh&&{position:v3(v.pos.x,v.pos.y+1.6,v.pos.z),rotation:new T.Euler(),scale:v3(1,1,1)};   /* 모자가 없으면 빈 자리만 날림 */
   if(!h||real&&!real.parent||parts.length>480)return;v.xh=false;if(real){v.m.hat=null;scene.attach(real)}
-  parts.push({m:h,type:'shoe',v:v3(dir.x*rand(2,4)+rand(-1,1),rand(6,8.5),dir.z*rand(2,4)+rand(-1,1)),sp:v3(rand(-9,9),rand(-12,12),rand(-9,9)),life:3.2,max:3.2})}
+  parts.push({m:h,own:real&&!v.m.kit,type:'shoe',v:v3(dir.x*rand(2,4)+rand(-1,1),rand(6,8.5),dir.z*rand(2,4)+rand(-1,1)),sp:v3(rand(-9,9),rand(-12,12),rand(-9,9)),life:3.2,max:3.2})}
 function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.life-=dt;const a=clamp(q.life/q.max,0,1);
   if(q.type==='puff'){q.v.multiplyScalar(Math.pow(.05,dt));q.m.position.addScaledVector(q.v,dt);q.m.scale.addScalar(q.grow*dt);q.m.material.opacity=a*.8}
   else if(q.type==='spark'){q.v.y+=G*.5*dt;q.m.position.addScaledVector(q.v,dt)}
@@ -5888,7 +5888,7 @@ function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.l
     if(q.m.position.y<.12){q.m.position.y=.12;if(q.v.y<-2){q.v.y*=-.35;q.v.x*=.6;q.v.z*=.6;q.sp.multiplyScalar(.5)}else{q.v.set(0,0,0);q.sp.set(0,0,0);q.m.rotation.x=q.m.rotation.z=0}}
     q.m.rotation.x+=q.sp.x*dt;q.m.rotation.y+=q.sp.y*dt;q.m.rotation.z+=q.sp.z*dt;if(q.life<.3)q.m.scale.setScalar(Math.max(.01,q.life/.3))}
   else if(q.type==='ring'){const s=q.m.scale.x+(q.R-q.m.scale.x)*Math.min(1,dt*12);q.m.scale.setScalar(s);q.m.material.opacity=a}
-  if(q.life<=0){scene.remove(q.m);if(q.type!=='spark'&&q.m.material)q.m.material.dispose();parts.splice(i,1)}}}
+  if(q.life<=0){scene.remove(q.m);if(q.type!=='spark'&&q.m.material)q.m.material.dispose();if(q.own)geoFree(q.m);parts.splice(i,1)}}}
 
 // ================= input =================
 const input={fx:0,fz:0,kF:0,kB:0,kL:0,kR:0,jump:0,atk:0,act:0,jumpP:0,atkP:0,actP:0,stickX:0,stickY:0};
@@ -6006,7 +6006,21 @@ function castReset(c){const{m,snap}=c;
     n.o.position.copy(n.p);n.o.rotation.copy(n.r);n.o.scale.copy(n.s);n.o.visible=n.v}
   for(const x of snap.mats){if(x.t.transparent!==x.tr){x.t.transparent=x.tr;x.t.needsUpdate=true}x.t.opacity=x.op;const e=x.t.emissive;if(e){e.setHex(0);e.setRGB(0,0,0)}}   /* 번쩍임·물든 색 끔 (회원 재질의 emissive 는 색이 아니라 함수 둘) */
   for(const k in m)if(!(k in snap.own))delete m[k];Object.assign(m,snap.own);return true}
-function castFree(m){PARK.remove(m.root,m.shadow);scene.remove(m.root,m.shadow);if(m.kit)m.kit.dispose(m);else m.root.traverse(o=>o.geometry&&o.geometry.dispose())}   /* 예전(상자) 캐릭터도 그래픽 메모리를 돌려줌 */
+/* ===== 그래픽 메모리 비우기 (LEAK-FIX v1) =====
+   씬에서 빼기만 하면 모양(geometry) 버퍼는 남아서 긴 판일수록 쌓였음 → 다시 안 쓸 물건은 뺄 때 모양도 비움.
+   재질은 그대로 둠(가비지 수거가 치움; 비우면 싸우는 중에 셰이더를 다시 만들 수 있음).
+   여럿이 같이 쓰는 모양(먼지·불꽃·별·▼·날아가는 신발·빌런 소품)에는 쓰지 말 것 */
+/* 상자 캐릭터 몸(userData.borrowed)은 점·법선·인덱스를 주인공 원본과 같이 씀: 떼고 제 색만 비움.
+   같이 쓰는 것까지 비우면 마지막에 그린 사람의 몸 조각이 화면에서 사라짐 (GL 오류) */
+function geoFree(o){if(o)o.traverse(c=>{const g=c.geometry;if(!g||c.isSprite)return;
+  if(g.userData.borrowed){g.deleteAttribute('position');g.deleteAttribute('normal');g.setIndex(null)}g.dispose()})}
+/* 다시 안 쓰는 사람. 새 캐릭터(kit)의 몸은 키트가 스스로 비우므로 판 중에 붙인 것(userData.own: 손자국·후광)만,
+   주인공은 뼈 텍스처와 자기 그림자(몸 모양은 같이 씀), 예전(상자) 캐릭터는 몸과 그림자 전부 */
+function personFree(m){
+  if(m.kit){m.root.traverse(c=>{if(c.userData.own)c.geometry.dispose()});return}
+  if(m.hero)m.root.traverse(c=>{if(c.skeleton)c.skeleton.dispose()});else geoFree(m.root);
+  if(m.shadow.geometry)m.shadow.geometry.dispose()}
+function castFree(m){PARK.remove(m.root,m.shadow);scene.remove(m.root,m.shadow);if(m.kit)m.kit.dispose(m);else personFree(m)}   /* 예전(상자) 캐릭터도 그래픽 메모리를 돌려줌 */
 function castGet(key,make){
   const kind=(useKit?1:0)+'|'+(useHero?1:0);if(kind!==castFor){CAST.forEach(c=>castFree(c.m));CAST.clear();castFor=kind}   /* 모델 파일이 늦게 온 경우엔 새 모델로 */
   let c=CAST.get(key);if(c&&!castReset(c)){castFree(c.m);c=null}
@@ -6053,6 +6067,9 @@ function disposeGame(){readReset();{const lc=document.getElementById('loveCut');
   const rm=m=>{scene.remove(m.root);scene.remove(m.shadow)};
   rm(S.p.m);S.inno.forEach(n=>rm(n.m));(S.crowd||[]).forEach(c=>{rm(c.m);c.sayEl&&c.sayEl.remove()});(S.walkers||[]).forEach(w=>{rm(w.m);w.sayEl&&w.sayEl.remove()});if(S.staff){rm(S.staff.m);S.staff.tag.remove();S.staff.sayEl&&S.staff.sayEl.remove()}(S.pickups||[]).forEach(q=>{scene.remove(q.g);q.lbl.remove()});S.villains.forEach(v=>{rm(v.m);v.tag&&v.tag.remove();v.arrow&&v.arrow.remove();v.sayEl&&v.sayEl.remove();scene.remove(v.marker)});
   S.objs.forEach(o=>o.mesh&&scene.remove(o.mesh));S.clouds.forEach(c=>scene.remove(c.g));S.villains.forEach(v=>{if(v.stars){scene.remove(v.stars);v.stars=null}});
+  /* 이번 판에만 쓴 것은 비움 (회원·직원·관중은 다음 판에 다시 씀) */
+  personFree(S.p.m);(S.walkers||[]).forEach(w=>personFree(w.m));S.villains.forEach(v=>personFree(v.m));(S.pickups||[]).forEach(q=>geoFree(q.g));S.inno.forEach(n=>n.sayEl&&n.sayEl.remove());
+  S.objs.forEach(o=>{geoFree(o.mesh);if(o.cone){scene.remove(o.cone);geoFree(o.cone)}});parts.forEach(q=>{if(q.own)geoFree(q.m)});
   document.getElementById('combo').textContent='';pops.forEach(p=>p.d.remove());pops.length=0;betas.forEach(b=>b.d.remove());betas.length=0;fxReset();
   parts.forEach(q=>scene.remove(q.m));parts.length=0;
   if(promptEl)promptEl.style.display='none';
@@ -6257,7 +6274,7 @@ function updateWalkers(dt){
       if(w.pos.y<=0){w.pos.y=0;w.vel.set(0,0,0);w.m.root.quaternion.identity();w.state='hurt';w.t2=1.2;say(w,pick(['아 뭐야...','조심 좀 하지...']),1.4)}}
     w.pos.x=clamp(w.pos.x,RX0+.4,RX1+1);w.pos.z=clamp(w.pos.z,WALL_Z+.4,RZ1-.4);
   }
-  for(const w of S.walkers)if(w.gone){scene.remove(w.m.root);scene.remove(w.m.shadow);w.sayEl&&w.sayEl.remove()}
+  for(const w of S.walkers)if(w.gone){scene.remove(w.m.root);scene.remove(w.m.shadow);w.sayEl&&w.sayEl.remove();personFree(w.m)}
   S.walkers=S.walkers.filter(w=>!w.gone);
 }
 
@@ -6333,7 +6350,7 @@ function endLoveCut(){const c=S.cut;S.cut=null;S.cutEnd=S.t;document.getElementB
 function revealGroup(v,line){if(v.grp)v.grp.forEach((o,i)=>{if(alive(o))reveal(o,i===0?line:null,i>0)});else reveal(v,line)}
 function groupSpot(v,make){const g=v.grp||v;const holder=v.grp||(v._g||(v._g={}));if(!holder.spot)holder.spot=make();return holder.spot}
 function addHandprint(t){const m=t.m;m.prints=m.prints||0;if(m.prints>=3)return;m.prints++;
-  const hp=new T.Mesh(new T.BoxGeometry(.11,.13,.015),new T.MeshBasicMaterial({color:0xffffff}));hp.position.set(rand(-.13,.13),rand(.2,.5),Math.random()<.5?(m.pz||.135):-(m.pz||.135));if(m.kit)kitStick(m,hp,.11,.13,.015);m.body.add(hp)}
+  const hp=new T.Mesh(new T.BoxGeometry(.11,.13,.015),new T.MeshBasicMaterial({color:0xffffff}));hp.position.set(rand(-.13,.13),rand(.2,.5),Math.random()<.5?(m.pz||.135):-(m.pz||.135));if(m.kit)kitStick(m,hp,.11,.13,.015);hp.userData.own=1;m.body.add(hp)}
 function crowdMurmur(lines,prob=.35){for(const c of S.crowd)if(Math.random()<prob)say(c,pick(lines),1.6)}
 
 // ================= staff & rewards =================
@@ -6379,7 +6396,7 @@ function updatePickups(dt){
       if(!S.over&&p.state!=='climb'&&xzDist(q.pos,p.pos)<.95){q.dead=true;const msg=q.r.fx();sfx('top');xmSpark(q.pos.x,.7,q.pos.z,24);annPush({k:'toast',t:q.r.name+'!',sub:msg,col:'#5fd6a8',life:1.4});puff(q.pos.clone(),14,q.r.col,3,.1)}}
     if(q.life<=0)q.dead=true;
   }
-  for(const q of S.pickups)if(q.dead){scene.remove(q.g);q.lbl.remove()}
+  for(const q of S.pickups)if(q.dead){scene.remove(q.g);q.lbl.remove();geoFree(q.g)}
   S.pickups=S.pickups.filter(q=>!q.dead);
 }
 function updateStaff(dt){
@@ -7477,7 +7494,7 @@ function updateVillain(v,dt){
       if(v.pos.y<=0){v.pos.y=0;v.vel.set(0,0,0);v.spin=0;v.m.root.quaternion.identity();v.reformPh='lie';v.t=0;puff(v.pos.clone().setY(.2),8,0xdedcff,2,.1)}}
     else if(v.reformPh==='lie'){if(v.t>.6){v.reformPh='bow';v.t=0;faceTo(v,p.pos.x,p.pos.z);
       say(v,v.type==='boss'?(v.variant==='stink'?'할머니 가루... 꼭꼭 뿌릴게요...':v.variant==='close'?'다음엔... 마감 30분 전에 나갈게요...':'사실... 저 시작한 지 3개월 됐어요...'):pick(REFORM_LINES),2);sfx('ding');
-      if(!v.halo){const h=new T.Mesh(new T.TorusGeometry(.17,.03,6,18),new T.MeshBasicMaterial({color:0xffe066}));h.rotation.x=Math.PI/2;h.position.y=v.m.haloY!=null?Math.max(v.m.haloY,.46):v.m.npc?.5:.42;v.m.head.add(h);v.halo=h}
+      if(!v.halo){const h=new T.Mesh(new T.TorusGeometry(.17,.03,6,18),new T.MeshBasicMaterial({color:0xffe066}));h.rotation.x=Math.PI/2;h.position.y=v.m.haloY!=null?Math.max(v.m.haloY,.46):v.m.npc?.5:.42;h.userData.own=1;v.m.head.add(h);v.halo=h}
       puff(headPos(v,.2),12,0xffe066,1.5,.07)}}
     else if(v.reformPh==='bow'){faceTo(v,p.pos.x,p.pos.z,dt);if(v.t>1.6){v.reformPh='leave';v.t=0;const pr=REFORM_PROMISE[v.type];if(pr)say(v,pr,2)}}
     else{walkTo(v,RX1+.6,(DOOR.z0+DOOR.z1)/2,4.6,dt);if(v.pos.x>=RX1-.1||v.t>8)v.state='gone'}
@@ -7935,7 +7952,7 @@ function updateObjs(dt){
     if(!o.fly&&!dead&&o.pos.z<MAT_Z1&&!S.over)S.mental-=.3*dt;
     if(dead){o.age=(o.age||0)+dt;if(o.age>20){o.dead=true;puff(o.pos,5)}}
   }
-  for(const o of S.objs)if(o.dead){scene.remove(o.mesh);if(o.cone)scene.remove(o.cone)}
+  for(const o of S.objs)if(o.dead){scene.remove(o.mesh);if(o.cone)scene.remove(o.cone);geoFree(o.mesh);geoFree(o.cone)}
   S.objs=S.objs.filter(o=>!o.dead);
   for(const v of S.villains)if(v.type==='dumper'&&v.dropped&&!v.ko&&!v.chase&&v.items===0&&v.state==='act'&&!S.objs.some(o=>o.owner===v)){v.chase=true;say(v,'내 가방!!! 어디 가!!',2)}
 }
@@ -8011,7 +8028,7 @@ function update(dt){
   }
   for(const v of S.villains)updateVillain(v,gdt);
   for(const v of S.villains)if(v.state==='gone'&&v.ko&&!v.escaped&&!v.dexed){v.dexed=1;dexAdd(v.variant==='stink'?'stinkboss':v.variant==='close'?'closeboss':v.type)}
-  for(const v of S.villains)if(v.state==='gone'){scene.remove(v.m.root);scene.remove(v.m.shadow);scene.remove(v.marker);v.tag.remove();v.arrow.remove();v.sayEl&&v.sayEl.remove()}
+  for(const v of S.villains)if(v.state==='gone'){scene.remove(v.m.root);scene.remove(v.m.shadow);scene.remove(v.marker);v.tag.remove();v.arrow.remove();v.sayEl&&v.sayEl.remove();personFree(v.m)}
   S.villains=S.villains.filter(v=>v.state!=='gone');
   if(!S.over)for(const v of S.villains)if(v.state==='act'&&!v.ko&&v.revealed){
     const was=v.annoyT||0;v.annoyT=was+gdt;
