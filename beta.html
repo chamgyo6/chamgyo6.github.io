@@ -6230,7 +6230,7 @@ function putBeta(b,hp){const w=lblW(b.d),h=b.d._h||32,mk=mkBoxes(),H=VH,u=Math.m
 // 띠·축하 카드: 뜨는 순간 ▼ 와 주인공을 가장 덜 덮는 높이를 고름 (뜬 뒤에는 움직이지 않음)
 const offR=e=>{let x=0,y=0;for(let n=e;n;n=n.offsetParent){x+=n.offsetLeft;y+=n.offsetTop}return[x,y,x+e.offsetWidth,y+e.offsetHeight]};
 function placeCard(c){if(!S||S.demo)return;const el=c.k==='banner'?bannerEl:c.k==='stamp'?null:document.getElementById('mkTxt');if(!el)return;
-  el.style.top='';if(/^VS /.test(c.t||''))return;if(c.low&&VH>VW){el.style.top=Math.round(VH*.56)+'px';return}   /* 첫 방 안내: 빌런을 안 가리게 주인공 발밑에 */
+  el.style.top='';if(/^VS /.test(c.t||''))return;if((c.low||c.vi)&&VH>VW){el.style.top=Math.round(VH*.56)+'px';return}   /* 첫 방 안내·빌런 소개 카드: 빌런을 안 가리게 주인공 발밑에 */
   const parts=[...el.querySelectorAll(c.k==='banner'?'.t,.s,.annx':c.k==='toast'||c.vi?'.in':'.hd,.in>small,.annx')].filter(e=>e.offsetWidth>2&&e.offsetHeight>2).map(offR);
   if(!parts.length)return;
   const y0=Math.min(...parts.map(r=>r[1])),h=Math.max(...parts.map(r=>r[3]))-y0,base=offR(el)[1];
