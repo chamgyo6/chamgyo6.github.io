@@ -4972,11 +4972,11 @@ void main() {
   if (m == 3) { fold = smoothstep(0.25, 0.75, texture2D(uMap, vUv2, 2.0).r) * 0.22; pen = 0.0; }   /* ?folds=soft (비교용): 바지에 구워 둔 주름 그늘은 아주 옅은 결만, 펜선 끔 */
 #endif
   if (uFit > 0.5 && m == 2) {
-    vec2 q = vec2((0.150 - vBp.x) / 0.300, (1.350 - vBp.y) / 0.225);
+    vec2 q = vec2((0.112 - vBp.x) / 0.224, (1.345 - vBp.y) / 0.168);
     vec4 lg = texture2D(uFitMap, q);
     if (vBp.z < -0.02 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) base = mix(base, lg.rgb / max(lg.a, 0.001), smoothstep(0.35, 0.65, lg.a));
-    float sl = (abs(vBp.x) - 0.17) * 0.50 + (1.38 - vBp.y) * 0.866;
-    base = mix(base, vec3(0.863, 0.937, 0.122), step(0.215, abs(vBp.x)) * smoothstep(0.176, 0.180, sl) * (1.0 - smoothstep(0.206, 0.210, sl)));
+    float sl = vBp.y - 1.122 - 0.275 * (abs(vBp.x) - 0.151);
+    base = mix(base, vec3(0.863, 0.937, 0.122), step(0.176, abs(vBp.x)) * smoothstep(0.010, 0.013, sl) * (1.0 - smoothstep(0.034, 0.037, sl)));
   }
   float ndl = dot(N, uKey);
   float ao = vData.y;
