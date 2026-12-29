@@ -71,8 +71,8 @@ h1 em{font-style:normal;color:var(--hazard);display:inline-block;transform:rotat
       <div><b>매트 죽돌이</b>낙하 구역에 앉아 폰 본다. 벽 위에서 떨어져 덮치면 한 방.</div>
       <div><b>짐 폭탄</b>매트에 가방·물병·신발을 늘어놓는다. 출구로 차버리면 따라 나간다.</div>
       <div><b>초크 폭격기</b>사람들 쉬는 데 와서 초크를 허공에 턴다.</div>
-      <div><b>들이대기</b>루트 겹치게 붙어놓고 "안 겹쳐요~" 우긴다.</div>
-      <div><b>촬영충</b>삼각대 앞을 지나가면 갈았다고 난리. 몰래 녹화 정지 띵.</div>
+      <div><b>겹치기 빌런</b>루트 겹치게 붙어놓고 "안 겹쳐요~" 우긴다.</div>
+      <div><b>삼각대 알박기</b>매트에 세운 삼각대 앞을 지나가면 갈았다고 난리. 몰래 녹화 정지 띵.</div>
       <div><b>락커 방치범</b>락커 열어두고 등반 중. 자물쇠 잠그고 비번 걸어버려라.</div>
       <div><b>훈수충</b>묻지도 않은 베타를 쏟아낸다. 잘 도망간다.</div>
     </div>
@@ -419,10 +419,10 @@ let S=null,best=loadBest();
 const VT={
   sitter:{name:'매트 죽돌이',hp:3,speed:120,score:100,drain:1.1},
   chalker:{name:'초크 폭격기',hp:4,speed:110,score:150,drain:.6},
-  crowder:{name:'들이대기',hp:3,speed:150,score:150,drain:.8},
+  crowder:{name:'겹치기 빌런',hp:3,speed:150,score:150,drain:.8},
   sprayer:{name:'훈수충',hp:3,speed:190,score:200,drain:.5},
   dumper:{name:'짐 폭탄',hp:3,speed:130,score:150,drain:.4},
-  filmer:{name:'촬영충',hp:4,speed:125,score:250,drain:.6},
+  filmer:{name:'삼각대 알박기',hp:4,speed:125,score:250,drain:.6},
   locker:{name:'락커 방치범',hp:3,speed:125,score:200,drain:.5},
   boss:{name:'센터 고인물',hp:26,speed:110,score:1000,drain:1.5,heavy:true,s:1.45},
 };
@@ -432,13 +432,13 @@ const LINES={
   crowder:{idle:['저도 이거 할게요~','같이 붙어요 ㅎㅎ','옆에 자리 있죠?','어 저도 그 홀드요'],hurt:['으악 떨어진다!','붙은 것뿐인데!']},
   sprayer:{idle:['제가 좀 아는데요','잠깐만요 그거~'],hurt:['아니 제 말은요!','도와드린 건데?!']},
   dumper:{idle:['여기 둘게요~','잠깐만 놔둘게요','매트 넓은데 뭐 어때'],hurt:['내 물건 건들지 마!','아 왜요!']},
-  filmer:{idle:['각 좋다~','이거 인스타 올려야지','지나가지 마세요~'],hurt:['찍지 마요!','내 영상!!']},
+  filmer:{idle:['각 좋다~','매트에 잠깐만 세울게요~','지나가지 마세요~'],hurt:['찍지 마요!','내 영상!!']},
   locker:{idle:['금방 올 거라~','문 열어둬도 괜찮겠지~'],hurt:['내 락커!','아 뭐야!']},
   boss:{idle:['내가 여기 10년 다녔어','비켜봐~ 내 자리야','요즘 애들은 매너가...'],hurt:['어딜 감히!','크윽...!']},
 };
 const BETA=['왼발 하이스텝!','그거 다이노로 가야돼요','제가 해봤는데요~','힘으로 하지 마시고요','힐훅 거세요 힐훅','코어! 코어!','그 홀드 아니에요','팔 펴세요 팔!','저는 플래시했는데','숨 쉬세요~','발 보세요 발!'];
 const WAVES=[['sitter','sitter'],['dumper','sitter','chalker'],['crowder','filmer','sitter'],['locker','sprayer','dumper','chalker'],['boss']];
-const WAVE_HINT=['매트에 앉은 놈 → 때리거나, 벽 위에서 떨어져 덮쳐라!','짐 폭탄의 물건을 출구로 차버리면 주인이 따라 나간다','촬영충 삼각대 옆에서 ↑ = 몰래 녹화 정지 띵♪','락커 방치범의 열린 락커 앞에서 ↑ = 자물쇠 잠그기','보스 등장! 돌진 전 "!"가 뜨면 점프로 피해라'];
+const WAVE_HINT=['매트에 앉은 놈 → 때리거나, 벽 위에서 떨어져 덮쳐라!','짐 폭탄의 물건을 출구로 차버리면 주인이 따라 나간다','매트 위 삼각대 옆에서 ↑ = 몰래 녹화 정지 띵♪','락커 방치범의 열린 락커 앞에서 ↑ = 자물쇠 잠그기','보스 등장! 돌진 전 "!"가 뜨면 점프로 피해라'];
 
 function newGame(){
   S={t:0,score:0,wave:0,warn:0,mental:100,queue:[],spawnT:0,waveT:1.2,clearT:0,
